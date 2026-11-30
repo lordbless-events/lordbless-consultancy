@@ -526,6 +526,35 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
+    const businessServiceSelected = (enquiryContext.get("service") || "").trim().toLowerCase() === "business";
+    if (businessServiceSelected) {
+        const businessContextFields = [
+            ["business_type", "#business-type"],
+            ["business_product", "#business-product"],
+            ["business_source", "#business-location"]
+        ];
+        businessContextFields.forEach(([parameter, selector]) => {
+            const field = enquiryForm.querySelector(selector);
+            const rawValue = (enquiryContext.get(parameter) || "").trim();
+            const value = parameter === "business_type" && rawValue === "business-owner"
+                ? "Business owner"
+                : rawValue;
+            if (field && value && value.length <= 120) field.value = value;
+        });
+
+        const supportedBusinessServices = new Set([
+            "product-sourcing", "supplier-connection", "factory-visit",
+            "canton-fair", "shipping", "trade-support"
+        ]);
+        const businessService = (enquiryContext.get("business_service") || "").trim().toLowerCase();
+        if (supportedBusinessServices.has(businessService)) {
+            const serviceOption = enquiryForm.querySelector(
+                `input[name="business_services"][value="${businessService}"]`
+            );
+            if (serviceOption) serviceOption.checked = true;
+        }
+    }
+
     const requestedService = (enquiryContext.get("service") || "").trim().toLowerCase();
     const supportedServices = ["education", "careers", "travel", "business", "mobility", "unsure"];
     if (supportedServices.includes(requestedService)) {

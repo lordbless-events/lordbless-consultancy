@@ -288,3 +288,20 @@
 @media (prefers-reduced-motion: reduce) {
     .careers-page *, .careers-page *::before, .careers-page *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
+
+/* GC-01: show more of each hospital exterior while keeping the cards compact. */
+.nursing-destination-card>img { height: 190px; }
+.destination-hospital-germany { object-position: 62% 72%; }
+.destination-hospital-canada { object-position: center 62%; }
+.destination-hospital-usa { object-position: center 42%; }
+.destination-card-copy { padding: 10px 13px 12px; }
+.destination-card-copy>p { min-height: 36px; margin: 5px 0 8px; }
+@media (max-width: 760px) {
+    .nursing-destination-card { grid-template-columns: minmax(0,.98fr) minmax(0,1.15fr); }
+    .nursing-destination-card>img { min-height: 190px; }
+    .destination-card-copy { padding: 9px; }
+    .destination-card-copy>p { flex: 0 0 auto; min-height: 0; margin: 5px 0 7px; }
+}
+@media (max-width: 390px) {
+    .nursing-destination-card { grid-template-columns: minmax(0,.95fr) minmax(0,1.15fr); }
+}
