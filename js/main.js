@@ -61,6 +61,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
     }
 
+    const backToTopButton = document.querySelector(".public-back-top");
+    if (backToTopButton) {
+        const updateBackToTop = () => {
+            backToTopButton.classList.toggle("is-visible", window.scrollY > 420);
+        };
+        window.addEventListener("scroll", updateBackToTop, { passive: true });
+        backToTopButton.addEventListener("click", () => window.scrollTo({
+            top: 0,
+            behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"
+        }));
+        updateBackToTop();
+    }
+
 
 
     /* =========================================================
@@ -465,10 +478,6 @@ document.addEventListener("DOMContentLoaded", () => {
                 destinationValues[destinationKey];
         }
 
-        const educationLevels = {
-            conference: "conference"
-        };
-
         const educationLevelKey =
             (enquiryContext.get("education_level") || "")
                 .trim()
@@ -477,16 +486,44 @@ document.addEventListener("DOMContentLoaded", () => {
         const educationLevelField =
             enquiryForm.querySelector("#study-level");
 
+        const supportedEducationLevels = [
+            "bachelors",
+            "masters",
+            "phd",
+            "medicine",
+            "ausbildung",
+            "foundation",
+            "language",
+            "professional",
+            "conference"
+        ];
         if (
             educationLevelField &&
-            Object.prototype.hasOwnProperty.call(
-                educationLevels,
-                educationLevelKey
-            )
+            supportedEducationLevels.includes(educationLevelKey) &&
+            [...educationLevelField.options].some(option => option.value === educationLevelKey)
         ) {
-            educationLevelField.value =
-                educationLevels[educationLevelKey];
+            educationLevelField.value = educationLevelKey;
         }
+
+        const programmeField = enquiryForm.querySelector("#first-choice-programme");
+        const programmeValue = (enquiryContext.get("programme") || "").trim();
+        if (programmeField && programmeValue && programmeValue.length <= 120) {
+            programmeField.value = programmeValue;
+        }
+    }
+
+    const careerServiceSelected = (enquiryContext.get("service") || "").trim().toLowerCase() === "careers";
+    if (careerServiceSelected) {
+        const careerContextFields = [
+            ["profession", "#profession"],
+            ["career_destination", "#career-destination"],
+            ["career_interest", "#career-opportunity"]
+        ];
+        careerContextFields.forEach(([parameter, selector]) => {
+            const field = enquiryForm.querySelector(selector);
+            const value = (enquiryContext.get(parameter) || "").trim();
+            if (field && value && value.length <= 120) field.value = value;
+        });
     }
 
     const requestedService = (enquiryContext.get("service") || "").trim().toLowerCase();

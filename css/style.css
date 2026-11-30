@@ -3489,3 +3489,45 @@ body{font-family:var(--font-body);background:var(--brand-ivory);color:var(--bran
     .signature-service-card .service-offerings { font-size: 10.5px; }
     .spotlight-controls { padding-right: 48px; }
 }
+
+/* Targeted desktop AUTOS banner balance; data and carousel behavior stay intact. */
+@media (min-width: 801px) {
+    .signature-commercial-grid > .autos-home-feature { min-height: 176px; padding: 16px; grid-template-columns: minmax(0,.82fr) minmax(0,1.18fr); }
+    .signature-commercial-grid .autos-home-feature-art .autos-showcase-slide { min-height: 0; grid-template-columns: minmax(0,1.25fr) minmax(0,.75fr); gap: 12px; }
+    .signature-commercial-grid .autos-home-feature-art .autos-showcase-photo { height: 158px; }
+    .signature-commercial-grid .autos-home-feature-art .autos-showcase-photo img { object-fit: contain; }
+    .signature-commercial-grid .autos-home-feature-art .autos-showcase-copy h3 { margin-top: 5px; font-size: clamp(1.05rem,1.3vw,1.35rem); }
+    .signature-commercial-grid .autos-home-feature-art .autos-showcase-copy p { margin-top: 5px; font-size: 12px; }
+    .signature-commercial-grid .autos-home-feature-art .autos-showcase-copy button { margin-top: 8px; padding: 8px 11px; }
+    .signature-commercial-grid .autos-home-feature-art .autos-showcase-controls { margin-top: 7px; }
+}
+
+/* Dedicated enquiry page: keep the shared system scoped away from the portals. */
+.enquiry-page { background: var(--brand-ivory); color: var(--brand-graphite); font-family: var(--font-body); }
+.enquiry-page h1,.enquiry-page h2,.enquiry-page h3,.enquiry-page .enquiry-step legend,.enquiry-page .service-question-panel legend { color: var(--brand-emerald-dark); font-family: var(--font-heading); }
+.enquiry-page .journey-section { padding: 24px 0 58px; background: var(--brand-ivory); }
+.enquiry-page .enquiry-intro { max-width: 820px; margin-bottom: 22px; }
+.enquiry-page .enquiry-intro .eyebrow { margin: 0 0 7px; color: var(--brand-orange); font-size: 12px; font-weight: 800; letter-spacing: .12em; }
+.enquiry-page .enquiry-intro h1 { margin: 0; font-size: clamp(28px,4vw,42px); line-height: 1.15; }
+.enquiry-page .enquiry-intro > p:last-child { max-width: 760px; margin-top: 10px; color: var(--text-muted); font-size: 15px; line-height: 1.6; }
+.enquiry-page .enquiry-step legend,.enquiry-page .service-question-panel legend { color: var(--brand-emerald-dark); font-size: 1.2rem; }
+.enquiry-page .step-number { background: var(--brand-orange); color: #fff; }
+.enquiry-page .lordbless-enquiry-form label,.enquiry-page .lordbless-enquiry-form .step-description { font-family: var(--font-body); }
+.enquiry-page .lordbless-enquiry-form input:focus,.enquiry-page .lordbless-enquiry-form select:focus,.enquiry-page .lordbless-enquiry-form textarea:focus { border-color: var(--brand-emerald); outline-color: rgba(0,107,84,.2); }
+@media (max-width: 980px) {
+    .enquiry-page .header-container { position: relative; }
+    .enquiry-page .mobile-menu-button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 42px; height: 40px; padding: 0; border: 1px solid rgba(0,107,84,.22); border-radius: 8px; background: transparent; }
+    .enquiry-page .mobile-menu-button span { display: block; width: 21px; height: 2px; margin: 0; border-radius: 2px; background: var(--brand-emerald); }
+    .enquiry-page .main-navigation { position: absolute; z-index: 30; top: 100%; right: 0; left: 0; display: none; align-items: stretch; gap: 0; padding: 10px 20px; background: var(--brand-ivory); box-shadow: var(--shadow-medium); white-space: normal; }
+    .enquiry-page .main-navigation.is-open { display: flex; flex-direction: column; }
+    .enquiry-page .main-navigation > a { padding: 12px 8px; }
+}
+.public-back-top { position: fixed; z-index: 49; right: 20px; bottom: 82px; display: grid; width: 42px; height: 42px; place-items: center; border: 0; border-radius: 50%; background: var(--brand-emerald-dark); color: #fff; cursor: pointer; font-size: 21px; opacity: 0; pointer-events: none; transform: translateY(6px); transition: opacity .2s,transform .2s; }
+.public-back-top.is-visible { opacity: 1; pointer-events: auto; transform: translateY(0); }
+@media (max-width: 560px) {
+    .enquiry-page .journey-section { padding: 20px 0 42px; }
+    .enquiry-page .enquiry-intro { margin-bottom: 17px; }
+    .enquiry-page .enquiry-intro h1 { font-size: clamp(27px,7.2vw,34px); }
+    .enquiry-page .enquiry-intro > p:last-child { margin-top: 8px; font-size: 14px; }
+    .public-back-top { right: 14px; bottom: calc(68px + env(safe-area-inset-bottom,0px)); width: 38px; height: 38px; }
+}
