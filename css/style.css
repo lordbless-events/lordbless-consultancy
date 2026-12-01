@@ -2106,6 +2106,73 @@ textarea {
         0;
 }
 
+/* Travel enquiry support checkboxes must not inherit full-size text input rules. */
+.dynamic-service-panel[data-service-panel="travel"] .travel-support-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 12px 18px;
+}
+
+.dynamic-service-panel[data-service-panel="travel"] .travel-support-grid label {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 9px;
+    min-width: 0;
+    line-height: 1.45;
+    cursor: pointer;
+}
+
+.dynamic-service-panel[data-service-panel="travel"] .travel-support-grid input[type="checkbox"] {
+    flex: 0 0 18px;
+    width: 18px !important;
+    min-width: 18px;
+    height: 18px;
+    min-height: 18px !important;
+    margin: 2px 0 0;
+    padding: 0;
+    border: 0;
+    border-radius: 3px;
+    background: transparent;
+    appearance: auto;
+    box-shadow: none;
+    accent-color: var(--brand-emerald, #006B54);
+}
+
+.dynamic-service-panel[data-service-panel="travel"] .travel-support-grid input[type="checkbox"]:focus-visible {
+    outline: 3px solid var(--brand-orange, #F46A25);
+    outline-offset: 2px;
+}
+
+.form-consent {
+    margin: 26px 0 22px;
+    padding: 20px 18px 4px;
+    border-top: 1px solid rgba(0, 107, 84, 0.2);
+}
+
+.form-consent label {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    line-height: 1.55;
+    cursor: pointer;
+}
+
+.form-consent input[type="checkbox"] {
+    flex: 0 0 18px;
+    width: 18px !important;
+    min-width: 18px;
+    height: 18px;
+    min-height: 18px !important;
+    margin: 2px 0 0;
+    padding: 0;
+    border: 0;
+    border-radius: 3px;
+    background: transparent;
+    appearance: auto;
+    box-shadow: none;
+    accent-color: var(--brand-emerald, #006B54);
+}
+
 
 /* ============================================================
    FORM ACTIONS

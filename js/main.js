@@ -572,13 +572,41 @@ document.addEventListener("DOMContentLoaded", () => {
         });
 
         const supportedTravelServices = new Set([
-            "flights", "accommodation", "itinerary", "insurance", "complete"
+            "flights", "accommodation", "visa-assistance", "airport-transfers",
+            "itinerary", "insurance", "complete"
         ]);
         enquiryContext.getAll("travel_services").forEach(service => {
             const value = service.trim().toLowerCase();
             if (!supportedTravelServices.has(value)) return;
             const serviceOption = enquiryForm.querySelector(
                 `input[name="travel_services"][value="${value}"]`
+            );
+            if (serviceOption) serviceOption.checked = true;
+        });
+    }
+
+    const mobilityServiceSelected = (enquiryContext.get("service") || "").trim().toLowerCase() === "mobility";
+    if (mobilityServiceSelected) {
+        const mobilityContextFields = [
+            ["mobility_destination", "#mobility-destination"],
+            ["mobility_purpose", "#mobility-purpose"],
+            ["arrival_date", "#expected-arrival"]
+        ];
+        mobilityContextFields.forEach(([parameter, selector]) => {
+            const field = enquiryForm.querySelector(selector);
+            const value = (enquiryContext.get(parameter) || "").trim();
+            if (field && value && value.length <= 120) field.value = value;
+        });
+
+        const supportedMobilityServices = new Set([
+            "airport-reception", "accommodation", "arrival-support",
+            "destination-orientation", "settlement-support"
+        ]);
+        enquiryContext.getAll("mobility_services").forEach(service => {
+            const value = service.trim().toLowerCase();
+            if (!supportedMobilityServices.has(value)) return;
+            const serviceOption = enquiryForm.querySelector(
+                `input[name="mobility_services"][value="${value}"]`
             );
             if (serviceOption) serviceOption.checked = true;
         });
