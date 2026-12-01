@@ -555,6 +555,35 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
+    const travelServiceSelected = (enquiryContext.get("service") || "").trim().toLowerCase() === "travel";
+    if (travelServiceSelected) {
+        const travelContextFields = [
+            ["travel_purpose", "#travel-purpose"],
+            ["travel_destination", "#travel-destination"],
+            ["travel_period", "#travel-period"],
+            ["travellers", "#number-of-travellers"]
+        ];
+        travelContextFields.forEach(([parameter, selector]) => {
+            const field = enquiryForm.querySelector(selector);
+            const value = (enquiryContext.get(parameter) || "").trim();
+            if (!field || !value || value.length > 120) return;
+            if (parameter === "travellers" && !/^[1-9]\d*$/.test(value)) return;
+            field.value = value;
+        });
+
+        const supportedTravelServices = new Set([
+            "flights", "accommodation", "itinerary", "insurance", "complete"
+        ]);
+        enquiryContext.getAll("travel_services").forEach(service => {
+            const value = service.trim().toLowerCase();
+            if (!supportedTravelServices.has(value)) return;
+            const serviceOption = enquiryForm.querySelector(
+                `input[name="travel_services"][value="${value}"]`
+            );
+            if (serviceOption) serviceOption.checked = true;
+        });
+    }
+
     const requestedService = (enquiryContext.get("service") || "").trim().toLowerCase();
     const supportedServices = ["education", "careers", "travel", "business", "mobility", "unsure"];
     if (supportedServices.includes(requestedService)) {
