@@ -48,7 +48,7 @@
                         <div class="lbc-settings-panel-heading"><div><span>COMPANY INFORMATION</span><p>Official business identity and contact details.</p></div></div>
                         <div class="lbc-settings-grid">
                             <label>Consultancy name<input name="consultancy_name" maxlength="160" required value="${esc(settings.consultancy_name)}" ${editable ? "" : "readonly"}></label>
-                            <label>Company logo path<input name="company_logo_url" maxlength="500" placeholder="/images/service-images/lordbless-header-logo.png" value="${esc(settings.company_logo_url)}" ${editable ? "" : "readonly"}><small>Use an image already served from this website’s /images folder.</small></label>
+                            <label>Company logo path<input name="company_logo_url" maxlength="500" placeholder="/LORDBLESS_Brand_Assets/PNG/02_Horizontal_No_Tagline.png" value="${esc(settings.company_logo_url)}" ${editable ? "" : "readonly"}><small>Admin navigation and payment receipts use the approved corporate logo. This stored preference does not override those fixed branding assets.</small></label>
                             <label>Official email<input name="official_email" type="email" maxlength="254" value="${esc(settings.official_email)}" ${editable ? "" : "readonly"}></label>
                             <label>Telephone<input name="telephone" type="tel" maxlength="40" value="${esc(settings.telephone)}" ${editable ? "" : "readonly"}></label>
                             <label>WhatsApp<input name="whatsapp" type="tel" maxlength="40" value="${esc(settings.whatsapp)}" ${editable ? "" : "readonly"}></label>

@@ -55,3 +55,17 @@
 @media (max-width: 900px) { .autos-admin-layout { grid-template-columns: 1fr; } .autos-admin-records { max-height: 420px; overflow: auto; } }
 @media (max-width: 700px) { .autos-admin-bulk-inputs { grid-template-columns: 1fr; } }
 @media (max-width: 600px) { .autos-admin-fields, .autos-admin-photo-grid { grid-template-columns: 1fr; } .autos-admin-fields .autos-admin-wide { grid-column: auto; } .autos-admin-toolbar { width: 100%; justify-content: flex-start; } }
+
+/* Compact, consistent administration controls; catalogue operations are unchanged. */
+.autos-admin .section-header { gap: 12px; margin-bottom: 14px; }
+.autos-admin .section-header h2 { margin: 0; font-size: clamp(20px, 2vw, 26px); }
+.autos-admin-toolbar { align-items: center; gap: 8px; }
+.autos-admin-toolbar button { min-height: 38px; padding: 8px 12px; border-radius: 8px; font-size: 12px; font-weight: 700; }
+.autos-admin-toolbar [data-autos-import-toggle] { color: #006b54; border: 1px solid #006b54; background: #fffdfa; }
+.autos-admin-toolbar [data-autos-new] { color: #fff; border: 1px solid #f46a25; background: #f46a25; }
+.autos-admin-records, .autos-admin-editor { padding: 15px; border-radius: 10px; }
+@media (max-width: 700px) {
+    .autos-admin .section-header { align-items: flex-start; flex-direction: column; }
+    .autos-admin-toolbar { width: 100%; }
+    .autos-admin-toolbar button { flex: 1 1 150px; }
+}

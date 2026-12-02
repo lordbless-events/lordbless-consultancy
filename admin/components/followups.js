@@ -432,6 +432,7 @@ function renderFollowupsWorkspaceContent(canWrite) {
         (workspace.assignee === "all" || record.assigned_to === workspace.assignee)
     );
     const statusOptions = ["open", "in_progress", "completed", "cancelled"];
+    const statusLabels = { open: "Open", in_progress: "In progress", completed: "Completed", cancelled: "Cancelled" };
     const typeLabels = {
         enquiry_contact: "Enquiry contact",
         payment_reminder: "Payment reminder",
@@ -443,12 +444,30 @@ function renderFollowupsWorkspaceContent(canWrite) {
 
     appContent.innerHTML = `
         <section class="section">
-            <div class="section-header"><div><p class="section-eyebrow">CLIENT TASKS</p><h2>Follow-ups</h2><p class="section-subtitle">Track client and enquiry follow-ups, assignees and due dates.</p></div></div>
+            <div class="section-header"><div><p class="section-eyebrow">CLIENT TASKS</p><h2>Follow-ups</h2><p class="section-subtitle">Track client and enquiry follow-ups, assignees and due dates.</p></div>${canWrite ? `
+                <details class="followup-create-disclosure followup-create-disclosure-top">
+                    <summary class="button button-primary">+ New Follow-up</summary>
+                    <section class="detail-card full-width followup-create-panel">
+                    <h3>Create follow-up</h3>
+                    <form data-followup-create class="followup-composer">
+                        <label>Client<select name="client_id" required><option value="">Select client</option>${clients.map(client => `<option value="${escapeHTML(client.id)}">${escapeHTML(client.fullName || client.name || getAdminClientDisplayId(client))}</option>`).join("")}</select></label>
+                        <label>Related enquiry<select name="enquiry_id"><option value="">Client-level task</option>${enquiries.map(enquiry => `<option value="${escapeHTML(enquiry.id)}" data-client-id="${escapeHTML(enquiry.client?.id || enquiry.client_id || "")}">${escapeHTML(enquiry.reference || "Enquiry")}</option>`).join("")}</select></label>
+                        <label>Assignee<select name="assigned_to"><option value="">Unassigned</option>${workspace.assignees.map(person => `<option value="${escapeHTML(person.user_id)}">${escapeHTML(person.display_name || "Team member")}</option>`).join("")}</select></label>
+                        <label>Due date<input type="date" name="due_date" required></label>
+                        <label>Priority<select name="priority"><option value="normal">Normal</option><option value="low">Low</option><option value="high">High</option><option value="urgent">Urgent</option></select></label>
+                        <label>Type<select name="task_type" required>${Object.entries(typeLabels).map(([value, label]) => `<option value="${value}">${label}</option>`).join("")}</select></label>
+                        <label>Notes<textarea name="notes" rows="3" required></textarea></label>
+                        <button class="button button-primary" type="submit">Create Follow-up</button>
+                        <p data-followup-message role="status" aria-live="polite"></p>
+                    </form>
+                    </section>
+                </details>
+            ` : ""}</div>
             ${workspace.error ? `<p role="alert">Follow-ups could not be loaded: ${escapeHTML(workspace.error)}</p>` : ""}
             <div class="toolbar">
                 <select class="filter-select" data-followup-filter="status" aria-label="Filter follow-ups by status">
                     <option value="all">All statuses</option>
-                    ${statusOptions.map(status => `<option value="${status}" ${workspace.status === status ? "selected" : ""}>${status.replace("_", " ")}</option>`).join("")}
+                    ${statusOptions.map(status => `<option value="${status}" ${workspace.status === status ? "selected" : ""}>${statusLabels[status]}</option>`).join("")}
                 </select>
                 <select class="filter-select" data-followup-filter="type" aria-label="Filter follow-ups by type">
                     <option value="all">All types</option>
@@ -463,25 +482,11 @@ function renderFollowupsWorkspaceContent(canWrite) {
                 ${filtered.length ? filtered.map(record => {
                     const client = clientById.get(record.client_id);
                     const overdue = record.due_date < today && !["completed", "cancelled"].includes(record.status);
-                    return `<tr><td>${escapeHTML(record.due_date)}${overdue ? `<br><strong>Overdue</strong>` : ""}</td><td>${escapeHTML(client?.fullName || client?.name || getAdminClientDisplayId(client || { id: record.client_id }))}</td><td>${escapeHTML(typeLabels[record.task_type] || record.task_type)}<br>${escapeHTML(record.notes || "")}</td><td>${escapeHTML(record.priority)}</td><td>${escapeHTML(assigneeById.get(record.assigned_to)?.display_name || "Unassigned")}</td><td><select class="filter-select" data-followup-status="${escapeHTML(record.id)}" ${canWrite ? "" : "disabled"}>${statusOptions.map(status => `<option value="${status}" ${record.status === status ? "selected" : ""}>${status.replace("_", " ")}</option>`).join("")}</select></td></tr>`;
+                    const dueLabel = record.status === "completed" ? "Completed" : record.status === "cancelled" ? "Cancelled" : overdue ? "Overdue" : record.due_date > today ? "Upcoming" : "Due today";
+                    const dueClass = record.status === "completed" ? "is-completed" : record.status === "cancelled" ? "is-cancelled" : overdue ? "is-overdue" : record.due_date > today ? "is-upcoming" : "is-due-today";
+                    return `<tr><td><time datetime="${escapeHTML(record.due_date)}">${escapeHTML(new Date(`${record.due_date}T00:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }))}</time><br><span class="followup-priority-badge ${dueClass}">${dueLabel}</span></td><td>${escapeHTML(client?.fullName || client?.name || getAdminClientDisplayId(client || { id: record.client_id }))}</td><td>${escapeHTML(typeLabels[record.task_type] || record.task_type)}<br>${escapeHTML(record.notes || "")}</td><td><span class="followup-priority-badge priority-${escapeHTML(String(record.priority || "normal").toLowerCase())}">${escapeHTML(record.priority || "normal")}</span></td><td>${escapeHTML(assigneeById.get(record.assigned_to)?.display_name || "Unassigned")}</td><td><select class="filter-select" data-followup-status="${escapeHTML(record.id)}" ${canWrite ? "" : "disabled"}>${statusOptions.map(status => `<option value="${status}" ${record.status === status ? "selected" : ""}>${statusLabels[status]}</option>`).join("")}</select></td></tr>`;
                 }).join("") : `<tr><td colspan="6">No follow-ups match these filters.</td></tr>`}
             </tbody></table></div>
-            ${canWrite ? `
-                <section class="detail-card full-width">
-                    <h3>Create follow-up</h3>
-                    <form data-followup-create class="followup-composer">
-                        <label>Client<select name="client_id" required><option value="">Select client</option>${clients.map(client => `<option value="${escapeHTML(client.id)}">${escapeHTML(client.fullName || client.name || getAdminClientDisplayId(client))}</option>`).join("")}</select></label>
-                        <label>Related enquiry<select name="enquiry_id"><option value="">Client-level task</option>${enquiries.map(enquiry => `<option value="${escapeHTML(enquiry.id)}" data-client-id="${escapeHTML(enquiry.client?.id || enquiry.client_id || "")}">${escapeHTML(enquiry.reference || "Enquiry")}</option>`).join("")}</select></label>
-                        <label>Assignee<select name="assigned_to"><option value="">Unassigned</option>${workspace.assignees.map(person => `<option value="${escapeHTML(person.user_id)}">${escapeHTML(person.display_name || "Team member")}</option>`).join("")}</select></label>
-                        <label>Due date<input type="date" name="due_date" required></label>
-                        <label>Priority<select name="priority"><option value="normal">Normal</option><option value="low">Low</option><option value="high">High</option><option value="urgent">Urgent</option></select></label>
-                        <label>Type<select name="task_type" required>${Object.entries(typeLabels).map(([value, label]) => `<option value="${value}">${label}</option>`).join("")}</select></label>
-                        <label>Notes<textarea name="notes" rows="3" required></textarea></label>
-                        <button class="button button-primary" type="submit">Create Follow-up</button>
-                        <p data-followup-message role="status" aria-live="polite"></p>
-                    </form>
-                </section>
-            ` : ""}
         </section>
     `;
 

@@ -40,6 +40,20 @@
             .replace(/\b\w/g, character => character.toUpperCase());
     }
 
+    function serviceLabel(value) {
+        const key = textValue(value).toLowerCase().replace(/[ _-]+/g, " ").trim();
+        if (/education|study|university/.test(key)) return "Global Education";
+        if (/career|employment|work|job/.test(key)) return "Global Careers";
+        if (/travel|tourism/.test(key)) return "Travel & Tourism";
+        if (/business|trade/.test(key)) return "Business Services & China Desk";
+        if (/gold|settlement|mobility/.test(key)) return "Gold Services";
+        return textValue(value);
+    }
+
+    function displayStatus(value) {
+        return String(value || "Not recorded").replaceAll("_", " ").replace(/\b\w/g, character => character.toUpperCase());
+    }
+
     function clientDisplayId(client) {
         const permanentId = client?.clientCode || client?.client_code;
         if (permanentId) return permanentId;
@@ -251,26 +265,20 @@
             ? "Not requested"
             : payment.status === "paid" && payment.verification_status === "verified"
                 ? "Paid and verified"
-                : String(payment.status || "requested").replaceAll("_", " ");
+                : displayStatus(payment.status || "requested");
         const meetingStatus = meeting
-            ? String(meeting.status || "scheduled").replaceAll("_", " ")
+            ? displayStatus(meeting.status || "scheduled")
             : "Not scheduled";
         const verifiedPayment = payment?.status === "paid" && payment?.verification_status === "verified";
-        const verifiedWithReceipt = verifiedPayment && payment?.receipt_number && payment?.receipt_issued_at;
-        const financeSummary = verifiedWithReceipt
-            ? "Consultation paid in full"
-            : verifiedPayment
-                ? "Payment verified · receipt pending"
-            : payment ? `${paymentStatus} · GHS ${payableAmount.toFixed(2)} payable` : "Not requested";
-
         return `
-            <details class="client-detail-accordion full-width">
-                <summary><span>Finance · Initial Assessment &amp; Consultation</span><strong>${escapeClientDetails(financeSummary)}</strong></summary>
-                <div class="client-detail-accordion-content">
-                ${verifiedWithReceipt ? `
-                    <p class="client-payment-complete-status"><strong>Consultation paid in full</strong></p>
-                    <div class="detail-row"><span>Official receipt</span><strong>${escapeClientDetails(payment.receipt_number)}</strong></div>
-                    <p>The official receipt remains available in Finance → Receipts.</p>
+            <section class="detail-card full-width client-onboarding-payment">
+                ${verifiedPayment ? `
+                    <h3 id="client-assessment-title">Initial Assessment &amp; Consultation</h3>
+                    <p class="client-payment-complete-status"><strong>Payment verified and onboarding complete</strong></p>
+                    <div class="detail-row"><span>Amount paid</span><strong>GHS ${Number(payment.amount_received || payment.amount || 0).toFixed(2)}</strong></div>
+                    <div class="detail-row"><span>Payment status</span><strong>Paid and Verified</strong></div>
+                    ${payment.receipt_number ? `<div class="detail-row"><span>Official receipt</span><strong>${escapeClientDetails(payment.receipt_number)}</strong></div>` : `<p>The payment is verified. Receipt information is not available in this profile.</p>`}
+                    <p>Full payment history and receipts remain available in Finance.</p>
                 ` : `
                     <h3 id="client-assessment-title">Initial Assessment &amp; Consultation</h3>
                     <div class="detail-row"><span>Assessment service</span><strong>Initial Assessment &amp; 30-Minute Consultation</strong></div>
@@ -279,7 +287,7 @@
                     <div class="detail-row"><span>Amount payable</span><strong>GHS ${payableAmount.toFixed(2)}</strong></div>
                     <div class="detail-row"><span>Payment status</span><strong>${escapeClientDetails(paymentStatus)}</strong></div>
                     <div class="detail-row"><span>Outstanding amount</span><strong>GHS ${outstanding.toFixed(2)}</strong></div>
-                    <div class="detail-row"><span>Verification status</span><strong>${escapeClientDetails(payment?.verification_status || "Not verified")}</strong></div>
+                <div class="detail-row"><span>Verification status</span><strong>${escapeClientDetails(displayStatus(payment?.verification_status || "Not verified"))}</strong></div>
                     ${payment ? `<div class="detail-row"><span>Request reference</span><strong>${escapeClientDetails(payment.reference || "—")}</strong></div>` : ""}
                     ${payment?.payment_instructions && payment?.verification_status !== "verified"
                         ? `<p>${escapeClientDetails(payment.payment_instructions)}</p>`
@@ -331,8 +339,7 @@
                     </form>
                 ` : ""}
                 <p data-assessment-message role="status" aria-live="polite"></p>
-                </div>
-            </details>
+            </section>
         `;
     }
 
@@ -346,7 +353,7 @@
                 <div class="detail-row"><span>When</span><strong>${escapeClientDetails(meetingTimeLabel(appointment))}</strong></div>
                 <div class="detail-row"><span>Duration</span><strong>${escapeClientDetails(appointment.duration_minutes || 30)} minutes</strong></div>
                 <div class="detail-row"><span>Channel</span><strong>${escapeClientDetails(appointment.channel || "—")}</strong></div>
-                <div class="detail-row"><span>Status</span><strong>${escapeClientDetails(appointment.status || "scheduled")}</strong></div>
+                <div class="detail-row"><span>Status</span><strong>${escapeClientDetails(displayStatus(appointment.status || "scheduled"))}</strong></div>
                 ${appointment.location ? `<div class="detail-row"><span>Location</span><strong>${escapeClientDetails(appointment.location)}</strong></div>` : ""}
                 ${appointment.meeting_link ? `<div class="detail-row"><span>Meeting link</span><strong>${escapeClientDetails(appointment.meeting_link)}</strong></div>` : ""}
                 ${appointment.instructions ? `<p>${escapeClientDetails(appointment.instructions)}</p>` : ""}
@@ -359,9 +366,7 @@
         `).join("") : `<p>No appointments have been scheduled.</p>`;
 
         return `
-            <details class="client-detail-accordion full-width">
-                <summary><span>Appointments</span><strong>${appointments.length ? `${appointments.length} recorded · ${escapeClientDetails(appointments[0].status || "scheduled")}` : "No appointments scheduled"}</strong></summary>
-                <div class="client-detail-accordion-content">
+            <section class="detail-card full-width client-appointments-panel">
                 <h3 id="client-appointments-title">Appointments</h3>
                 <p>Use this for ongoing client appointments. Initial Assessment &amp; Consultation remains in its payment-gated workflow.</p>
                 ${model.appointmentError ? `<p role="alert">${escapeClientDetails(model.appointmentError)}</p>` : ""}
@@ -381,8 +386,7 @@
                     <button type="submit" class="button button-primary" data-appointment-submit>SCHEDULE APPOINTMENT</button>
                 </form>
                 <p data-appointment-message role="status" aria-live="polite"></p>
-                </div>
-            </details>
+            </section>
         `;
     }
 
@@ -405,11 +409,17 @@
             ? Number(model.documentAttentionCount)
             : documents.filter(document => ["rejected", "expired", "attention_required"].includes(statusOf(document))).length;
         const openRequests = requests.filter(item => !["approved", "waived", "cancelled", "completed"].includes(String(item.status || "requested").toLowerCase())).length;
+        const documentRows = documents.map(document => `
+            <article class="client-workspace-row">
+                <strong>${escapeClientDetails(document.document_name || document.documentName || document.name || document.file_name || document.fileName || document.filename || "Client document")}</strong>
+                <span>${escapeClientDetails(displayStatus(document.status || document.review_status || "uploaded"))}${document.version ? ` · Version ${escapeClientDetails(document.version)}` : ""}</span>
+                <small>${escapeClientDetails(formatDate(document.uploaded_at || document.uploadedAt || document.created_at))}</small>
+            </article>
+        `).join("");
 
         return `
-            <details class="client-detail-accordion full-width">
-                <summary><span>${autos ? "AUTOS Transaction Documents" : "Documents"}</span><strong>${documents.length} uploaded</strong></summary>
-                <div class="client-detail-accordion-content">
+            <section class="detail-card full-width client-documents-panel">
+                    <div class="section-header"><div><h3>${autos ? "AUTOS Transaction Documents" : "Documents"}</h3><p class="section-subtitle">${documents.length} uploaded · ${openRequests} outstanding requests</p></div><button type="button" class="button button-secondary" data-client-open-documents data-client-id="${escapeClientDetails(model.clientId)}">Open Document Centre</button></div>
                     ${autos ? "<p>Request only documents needed for this vehicle transaction. Requests and uploads remain linked to the existing client and enquiry records.</p>" : ""}
                     ${model.documentError ? `<p role="alert">${escapeClientDetails(model.documentError)}</p>` : ""}
                     <div class="client-document-summary-grid">
@@ -419,9 +429,10 @@
                         <div><span>Rejected / attention</span><strong>${attention}</strong></div>
                         <div><span>Outstanding requests</span><strong>${openRequests}</strong></div>
                     </div>
-                    <button type="button" class="button button-secondary" data-client-open-documents data-client-id="${escapeClientDetails(model.clientId)}">VIEW DOCUMENTS</button>
-                </div>
-            </details>
+                    <h4>Uploaded documents</h4>
+                    <div class="client-workspace-list">${documentRows || "<p>No uploaded documents are recorded.</p>"}</div>
+                    ${requests.length ? `<h4>Document requests</h4><div class="client-workspace-list">${requests.map(request => `<article class="client-workspace-row"><strong>${escapeClientDetails(request.document_name || request.documentName || request.document_type || "Requested document")}</strong><span>${escapeClientDetails(displayStatus(request.status || "requested"))}</span><small>${escapeClientDetails(formatDate(request.created_at || request.createdAt))}</small></article>`).join("")}</div>` : ""}
+            </section>
         `;
     }
 
@@ -441,17 +452,17 @@
 
         if (!canWrite) {
             return `
-                <details class="client-detail-accordion full-width client-journeys-card" data-client-journey-panel data-client-id="${clientId}" data-enquiry-id="${enquiryId}" data-is-autos="${autosJourney ? "true" : "false"}" data-is-education="${educationJourney ? "true" : "false"}">
-                    <summary><span>${autosJourney ? "AUTOS Sourcing Journey" : "Journey Management"}</span><strong>${journeys.length} assigned</strong></summary>
-                    <div class="client-detail-accordion-content"><div data-client-journey-list>${journeys.length ? "" : "<p>No journeys have been assigned to this client.</p>"}</div></div>
-                </details>
+                <section class="detail-card full-width client-journeys-card" data-client-journey-panel data-client-id="${clientId}" data-enquiry-id="${enquiryId}" data-is-autos="${autosJourney ? "true" : "false"}" data-is-education="${educationJourney ? "true" : "false"}">
+
+                    <div class="client-journey-content"><h3>Journey management</h3><div data-client-journey-list>${journeys.length ? "" : "<p>No journeys have been assigned to this client.</p>"}</div></div>
+                </section>
             `;
         }
 
         return `
-            <details class="client-detail-accordion full-width client-journeys-card" data-client-journey-panel data-client-id="${clientId}" data-enquiry-id="${enquiryId}" data-is-autos="${autosJourney ? "true" : "false"}" data-is-education="${educationJourney ? "true" : "false"}">
-                <summary><span>${autosJourney ? "AUTOS Sourcing Journey" : "Journey Management"}</span></summary>
-                <div class="client-detail-accordion-content">
+            <section class="detail-card full-width client-journeys-card" data-client-journey-panel data-client-id="${clientId}" data-enquiry-id="${enquiryId}" data-is-autos="${autosJourney ? "true" : "false"}" data-is-education="${educationJourney ? "true" : "false"}">
+
+                <div class="client-journey-content">
                     <h3>${autosJourney ? "Vehicle sourcing progress" : "Assigned journeys"}</h3>
                     <div data-client-journey-list role="status" aria-live="polite">Loading assigned journeys...</div>
                     ${canWrite ? `
@@ -473,7 +484,7 @@
                         </details>
                     ` : ""}
                 </div>
-            </details>
+            </section>
         `;
     }
     function renderClientFollowups(model, clientId) {
@@ -499,9 +510,7 @@
             </article>
         `).join("") : "<p>No follow-up actions are recorded.</p>";
         return `
-            <details class="client-detail-accordion full-width">
-                <summary><span>${autos ? "AUTOS Internal Follow-ups" : "Follow-ups"}</span><strong>${followups.filter(item => !["completed", "cancelled"].includes(item.status)).length} open · ${followups.length} total</strong></summary>
-                <div class="client-detail-accordion-content">
+            <section class="detail-card full-width client-followups-panel"><h3>${autos ? "AUTOS Internal Follow-ups" : "Follow-ups &amp; Activity"}</h3>
                     ${model.followupError ? `<p role="alert">${escapeClientDetails(model.followupError)}</p>` : ""}
                     ${rows}
                     ${model.canWriteFollowups ? `
@@ -514,102 +523,233 @@
                             <p data-client-followup-message role="status" aria-live="polite"></p>
                         </form>
                     ` : ""}
-                </div>
-            </details>
+            </section>
         `;
+    }
+
+    function renderMessageHistory(model) {
+        const messages = Array.isArray(model.clientMessages) ? [...model.clientMessages] : [];
+        if (model.canReadDocuments) {
+            const requests = Array.isArray(model.documentRequests) ? model.documentRequests : [];
+            const documents = Array.isArray(model.clientDocuments) ? model.clientDocuments : [];
+            requests.forEach(request => {
+                if (request.portal === false || request.portal === 0) return;
+                const requestId = String(request.id || "");
+                if (!requestId) return;
+                const latest = documents.filter(document => String(document.document_request_id || document.documentRequestId || "") === requestId)
+                    .sort((left, right) => (Date.parse(right.uploaded_at || right.uploadedAt || "") || 0) - (Date.parse(left.uploaded_at || left.uploadedAt || "") || 0))[0];
+                const documentStatus = String(latest?.status || "").toLowerCase();
+                const requestStatus = String(request.status || "requested").toLowerCase();
+                const name = request.document_name || request.documentName || request.document_type || "requested document";
+                const title = documentStatus === "approved" ? "Document Approved"
+                    : documentStatus === "rejected" ? "Replacement Required"
+                        : ["uploaded", "reviewing"].includes(documentStatus) || requestStatus === "uploaded" ? "Document Received" : "Document Required";
+                const message = documentStatus === "approved" ? `The ${name} submission was approved.`
+                    : documentStatus === "rejected" ? (latest.rejection_reason || latest.rejectionReason || `The ${name} submission was rejected; a replacement is required.`)
+                        : title === "Document Received" ? `The ${name} submission was received and is under review.`
+                            : request.message || `A ${name} submission was requested.`;
+                const createdAt = latest?.approved_at || latest?.approvedAt || latest?.rejected_at || latest?.rejectedAt || latest?.uploaded_at || latest?.uploadedAt || request.created_at || request.createdAt;
+                messages.push({
+                    id: `document-request-${requestId}`, type: "document_request", title, message,
+                    createdAt,
+                    readAt: request.read_at || request.readAt || (documentStatus === "approved" || requestStatus !== "requested" ? createdAt : null),
+                    isDocumentRequestNotice: true
+                });
+            });
+        }
+        messages.sort((left, right) => (Date.parse(right.createdAt || right.created_at || "") || 0) - (Date.parse(left.createdAt || left.created_at || "") || 0));
+        const messageError = model.clientMessageError || "";
+        return `
+            <section class="detail-card full-width client-message-history">
+                <h3>Client Portal Messages</h3>
+                <p>Read-only client communications and document request notices. Internal notes are not shown.</p>
+                ${messageError ? `<p role="alert">${escapeClientDetails(messageError)}</p>` : ""}
+                ${messages.length ? `<div class="client-message-list">${messages.map(message => `
+                    <article class="client-message-item">
+                        <div><strong>${escapeClientDetails(message.title || "Client update")}</strong><span>${escapeClientDetails(message.isDocumentRequestNotice ? "Document request" : displayStatus(message.type))}</span></div>
+                        <p>${escapeClientDetails(message.message || "")}</p>
+                        <small><time datetime="${escapeClientDetails(message.createdAt || "")}">${escapeClientDetails(formatDate(message.createdAt))}</time> · ${message.readAt ? "Read by client" : "Unread"}</small>
+                    </article>`).join("")}</div>` : `<p>${messageError ? "Message history is unavailable." : "No client portal messages have been recorded."}</p>`}
+            </section>
+        `;
+    }
+
+    function renderProfessionalAssessments(model) {
+        const decisions = Array.isArray(model.professionalAssessments) ? model.professionalAssessments : [];
+        const questionnaires = Array.isArray(model.clientQuestionnaires) ? model.clientQuestionnaires : [];
+        const history = Array.isArray(model.professionalAssessmentHistory) ? model.professionalAssessmentHistory : [];
+        return `
+            <section class="detail-card full-width">
+                <div class="section-header"><div><h3>Professional Assessments</h3><p class="section-subtitle">Current decisions and questionnaire status for this client.</p></div><button type="button" class="button button-secondary" data-client-profile-route="assessments" data-client-id="${escapeClientDetails(model.clientId || "")}">Open Assessments</button></div>
+                ${model.professionalAssessmentError ? `<p role="alert">${escapeClientDetails(model.professionalAssessmentError)}</p>` : ""}
+                <h4>Current service decisions</h4>
+                ${decisions.length ? `<div class="client-workspace-list">${decisions.map(item => `<article class="client-workspace-row"><strong>${escapeClientDetails(serviceLabel(item.service_code || "Consultancy Service"))} · ${escapeClientDetails(displayStatus(item.decision))}</strong>${item.assessment_reason ? `<span>Reason: ${escapeClientDetails(item.assessment_reason)}</span>` : ""}${item.admin_comments ? `<span>${escapeClientDetails(item.admin_comments)}</span>` : ""}<small>${escapeClientDetails(item.reviewer_name || "Reviewer unavailable")} · ${escapeClientDetails(formatDate(item.reviewed_at || item.updated_at))}</small></article>`).join("")}</div>` : `<p>No professional decisions are recorded for this client.</p>`}
+                <h4>Client questionnaire status</h4>
+                ${questionnaires.length ? `<div class="client-workspace-list">${questionnaires.map(item => `<article class="client-workspace-row"><strong>${escapeClientDetails(displayStatus(item.status))}</strong><span>Step ${escapeClientDetails(item.current_step || "—")} ${item.submitted_at ? `· Submitted ${escapeClientDetails(formatDate(item.submitted_at))}` : "· Not submitted"}</span><small>Updated ${escapeClientDetails(formatDate(item.updated_at))}</small></article>`).join("")}</div>` : `<p>No client questionnaire is recorded.</p>`}
+                ${history.length ? `<h4>Recent decision history</h4><div class="client-workspace-list">${history.slice(0, 8).map(item => `<article class="client-workspace-row"><strong>${escapeClientDetails(serviceLabel(item.service_code || "Consultancy Service"))} · ${escapeClientDetails(displayStatus(item.previous_decision ? `${item.previous_decision} → ${item.decision}` : item.decision))}</strong><span>${escapeClientDetails(item.assessment_reason || "No reason recorded")}</span><small>${escapeClientDetails(item.reviewer_name || "Reviewer unavailable")} · ${escapeClientDetails(formatDate(item.changed_at))}</small></article>`).join("")}</div>` : ""}
+            </section>`;
     }
 
     function renderEnquiry(container, model) {
         const enquiry = model.enquiry || {};
         const client = { ...(enquiry.client || {}), ...(model.client || {}) };
-        const journey = enquiry.journey && typeof enquiry.journey === "object"
-            ? enquiry.journey
-            : {};
-        const travel = enquiry.travel && typeof enquiry.travel === "object"
-            ? enquiry.travel
-            : {};
-        const clientName = client.fullName || client.full_name || enquiry.client_name || enquiry.full_name;
+        const journey = enquiry.journey && typeof enquiry.journey === "object" ? enquiry.journey : {};
+        const travel = enquiry.travel && typeof enquiry.travel === "object" ? enquiry.travel : {};
+        const clientName = client.fullName || client.full_name || enquiry.client_name || enquiry.full_name || "Client";
         const destination = journey.destination || enquiry.destination || travel.destination;
-        const timeframe = journey.timeframe || journey.travelDates || journey.travel_dates ||
-            enquiry.timeframe || enquiry.travel_dates || enquiry.travelDates || travel.travelPeriod;
-        const preferredContact = journey.preferredContact || journey.preferred_contact ||
-            enquiry.preferredContact || enquiry.preferred_contact;
-        const additionalInformation = journey.additionalInformation || journey.additional_information ||
-            enquiry.additionalInformation || enquiry.additional_information ||
-            enquiry.general?.additionalInformation;
-        const services = Array.isArray(enquiry.services)
-            ? enquiry.services
-            : enquiry.services ? [enquiry.services]
-                : enquiry.service ? [enquiry.service] : [];
-        const submitted = enquiry.createdAt || enquiry.created_at || enquiry.submitted_at ||
-            enquiry.submittedAt || "";
-        const portalState = model.portalState || model;
+        const timeframe = journey.timeframe || journey.travelDates || journey.travel_dates || enquiry.timeframe || enquiry.travel_dates || enquiry.travelDates || travel.travelPeriod;
+        const preferredContact = journey.preferredContact || journey.preferred_contact || enquiry.preferredContact || enquiry.preferred_contact;
+        const additionalInformation = journey.additionalInformation || journey.additional_information || enquiry.additionalInformation || enquiry.additional_information || enquiry.general?.additionalInformation;
+        const services = Array.isArray(enquiry.services) ? enquiry.services : enquiry.services ? [enquiry.services] : enquiry.service ? [enquiry.service] : [];
+        const linkedEnquiries = Array.isArray(model.linkedEnquiries) ? model.linkedEnquiries : [];
+        const associatedServices = [...new Set(linkedEnquiries.flatMap(item => Array.isArray(item.services) ? item.services : item.services ? [item.services] : item.service ? [item.service] : []).map(serviceLabel).filter(Boolean))];
+        const submitted = enquiry.createdAt || enquiry.created_at || enquiry.submitted_at || enquiry.submittedAt || "";
+        const assessmentPayment = model.assessmentPayment || null;
+        const paymentVerified = assessmentPayment?.status === "paid" && assessmentPayment?.verification_status === "verified";
+        const isRegistered = Boolean(model.isRegisteredClient || paymentVerified);
+        const hasLinkedClientRecord = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(model.clientId || client.id || ""));
+        const hasPortalAccount = Boolean(model.portalState?.account || model.portalState?.access_status);
+        const registrationLabel = isRegistered
+            ? "Registered client"
+            : !hasLinkedClientRecord || model.canReadAssessment
+                ? (assessmentPayment ? "Prospective client · initial payment not verified" : hasPortalAccount ? "Prospective client · onboarding" : "Prospect")
+                : "Registration status unavailable";
+        const assignedJourneys = Array.isArray(model.assignedJourneys) ? model.assignedJourneys : [];
+        const journeySummaries = assignedJourneys.map(item => ({
+            title: item.title || item.service || "Client journey",
+            stage: window.LORDBLESS_JOURNEY_STATE?.stageLabelForJourney(item.stage, item) || displayStatus(item.stage),
+            desk: item.deskName || (item.desk
+                ? window.LORDBLESS_ADMIN_ACCESS?.getJourneyDeskLabel({ desk: item.desk, destination: "" }) || "Desk assigned"
+                : item.deskId
+                    ? (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(item.deskId))
+                        ? "Desk assigned (name unavailable)"
+                        : window.LORDBLESS_ADMIN_ACCESS?.getJourneyDeskLabel({ deskId: item.deskId, destination: "" }) || "Desk assigned")
+                    : "Desk not assigned")
+        }));
+        const hasJourneyContext = isRegistered || assignedJourneys.length > 0;
+        const hasExistingDocuments = (model.clientDocuments || []).length > 0 || (model.documentRequests || []).length > 0;
+        const hasAppointments = (model.appointments || []).length > 0 || Boolean(model.consultationMeeting);
+        const profileKind = model.entryPoint === "clients"
+            ? (isRegistered ? "Registered Client Details" : "Client Record Details")
+            : "Enquiry Details";
+        const tabs = [
+            ["overview", "Overview"],
+            ["onboarding", "Onboarding & Initial Payment"],
+            ...(model.canReadProfessionalAssessment ? [["assessment", "Assessments"]] : []),
+            ...(model.canReadFinance ? [["finance", "Finance"]] : []),
+            ...(hasJourneyContext ? [["journeys", "Journeys"]] : []),
+            ...(isRegistered || (model.canReadDocuments && hasExistingDocuments) ? [["documents", "Documents"]] : []),
+            ...(isRegistered || hasAppointments ? [["appointments", "Appointments"]] : []),
+            ...(model.canReadMessages ? [["messages", "Messages"]] : []),
+            ...(model.canReadFollowups ? [["activity", "Follow-ups & Activity"]] : [])
+        ];
+        const tabButton = ([key, label], index) => `<button type="button" class="client-profile-tab ${index === 0 ? "is-active" : ""}" id="client-profile-tab-${key}" role="tab" aria-selected="${index === 0}" aria-controls="client-profile-panel-${key}" tabindex="${index === 0 ? "0" : "-1"}" data-client-profile-tab="${key}">${escapeClientDetails(label)}</button>`;
+        const details = serviceSections(enquiry);
+        const journeyPanel = hasJourneyContext ? renderJourneyManagement(model) : `<section class="detail-card full-width"><h3>Journey Management</h3><p>Journey assignment is available after the initial assessment payment is verified. Existing journey activity will remain visible here.</p></section>`;
+        const documentsPanel = model.canReadDocuments && (isRegistered || hasExistingDocuments)
+            ? renderClientDocuments(model)
+            : `<section class="detail-card full-width"><h3>Documents</h3><p>Document management will be available in the registered client workspace, after applicable access requirements are met.</p></section>`;
+        const appointmentsPanel = (isRegistered || hasAppointments)
+            ? renderAppointments(model, model.clientId)
+            : `<section class="detail-card full-width"><h3>Appointments</h3><p>Appointments will appear here when an assessment consultation is scheduled.</p></section>`;
+        const activityPanel = model.canReadFollowups
+            ? renderClientFollowups(model, model.clientId)
+            : `<section class="detail-card full-width"><h3>Follow-ups & Activity</h3><p>Follow-up access is restricted by your current permissions.</p></section>`;
 
         container.innerHTML = `
-            <div class="enquiry-detail-page client-enquiry-view">
-                <div class="detail-page-header">
-                    <div>
-                        <div class="topbar-label">CLIENT DETAILS</div>
-                        <h2>${escapeClientDetails(clientName || "Client")}</h2>
-                        <p>${escapeClientDetails(enquiry.reference || enquiry.enquiry_reference || enquiry.id || "Enquiry")}</p>
+            <div class="enquiry-detail-page client-enquiry-view client-profile-workspace">
+                <header class="client-profile-header">
+                    <div class="client-profile-heading">
+                        <p class="section-eyebrow">${escapeClientDetails(profileKind)}</p>
+                        <h2>${escapeClientDetails(clientName)}</h2>
+                        <div class="client-profile-header-meta">
+                            ${clientDisplayId(client) !== "ID pending" ? `<span>${escapeClientDetails(clientDisplayId(client))}</span>` : ""}
+                            <span>${escapeClientDetails(enquiry.reference || enquiry.enquiry_reference || enquiry.id || "Enquiry reference unavailable")}</span>
+                            <span>${escapeClientDetails(formatDate(submitted))}</span>
+                            <span class="status ${isRegistered ? "status-completed" : "status-reviewing"}">${escapeClientDetails(registrationLabel)}</span>
+                            ${enquiry.status ? `<span class="status status-${escapeClientDetails(enquiry.status)}">${escapeClientDetails(String(enquiry.status).replaceAll("_", " "))}</span>` : ""}
+                            ${services.length ? `<span>${escapeClientDetails(services.map(serviceLabel).join(", "))}</span>` : ""}
+                            ${destination ? `<span>${escapeClientDetails(destination)}</span>` : ""}
+                        </div>
                     </div>
-                    <button type="button" class="button button-secondary" data-close-client-details>
-                        BACK TO ${model.entryPoint === "clients" ? "CLIENTS" : "ENQUIRIES"}
-                    </button>
+                    <div class="client-profile-header-actions">
+                        ${model.entryPoint !== "clients" && model.canOpenClientProfile && isRegistered && hasLinkedClientRecord ? `<button type="button" class="button button-secondary" data-open-linked-client-profile="${escapeClientDetails(model.clientId || client.id)}">Open Client Profile</button>` : ""}
+                        <button type="button" class="button button-secondary" data-close-client-details>Back to ${model.entryPoint === "clients" ? "Clients" : "Enquiries"}</button>
+                    </div>
+                </header>
+                <div class="client-profile-stat-strip" aria-label="Profile summary">
+                    <div><span>Portal access</span><strong>${escapeClientDetails(accessStatus(model.portalState || model))}</strong></div>
+                    <div><span>Initial assessment</span><strong>${escapeClientDetails(assessmentPayment ? `${assessmentPayment.status || "requested"} · ${assessmentPayment.verification_status || "not verified"}` : model.canReadFinance ? "No payment request" : "Not available")}</strong></div>
+                    <div><span>Journeys</span><strong>${assignedJourneys.length ? `${assignedJourneys.length} assigned` : "None assigned"}</strong></div>
                 </div>
-
-                <details class="client-detail-accordion full-width">
-                    <summary><span>Personal information, enquiry and submitted pathway</span><strong>${escapeClientDetails(services.join(", ") || "Enquiry details")}</strong></summary>
-                    <div class="client-detail-accordion-content detail-grid">
-                    <section class="detail-card">
-                        <h3>Client Information</h3>
-                        ${detailRows({
-                            "Client ID": clientDisplayId(client),
-                            "Full name": clientName,
-                            Email: client.email || enquiry.client_email || enquiry.email,
-                            WhatsApp: client.whatsapp || client.phone || enquiry.client_whatsapp || enquiry.whatsapp,
-                            "Current country": client.currentCountry || client.current_country || enquiry.current_country,
-                            Nationality: client.nationality || enquiry.nationality
-                        }) || `<p>Client information has not been provided.</p>`}
-                    </section>
-
-                    <section class="detail-card">
-                        <h3>Enquiry Information</h3>
-                        ${detailRows({
-                            "Enquiry reference": enquiry.reference || enquiry.enquiry_reference || enquiry.id,
-                            "Submission date": submitted,
-                            Status: enquiry.status,
-                            "Services requested": services,
-                            Destination: destination,
-                            "Timeframe / travel dates": timeframe,
-                            "Preferred contact": preferredContact,
-                            Purpose: enquiry.purpose || travel.purpose || enquiry.business?.purpose
-                        }) || `<p>Enquiry details have not been provided.</p>`}
-                    </section>
-
-                    ${serviceSections(enquiry)}
-
-                    <section class="detail-card full-width">
-                        <h3>Additional Information</h3>
-                        <p>${escapeClientDetails(textValue(additionalInformation) || "Not provided")}</p>
-                    </section>
+                <div class="client-profile-tablist" role="tablist" aria-label="Client record sections">${tabs.map(tabButton).join("")}</div>
+                <section class="client-profile-panel is-active" id="client-profile-panel-overview" role="tabpanel" aria-labelledby="client-profile-tab-overview" data-client-profile-panel="overview">
+                    <div class="detail-grid client-profile-overview-grid">
+                        <section class="detail-card"><h3>Personal & Contact Information</h3>${detailRows({"Full name": clientName, "Permanent Client ID": clientDisplayId(client), Email: client.email || enquiry.client_email || enquiry.email, Telephone: client.whatsapp || client.phone || enquiry.client_whatsapp || enquiry.whatsapp, Nationality: client.nationality || enquiry.nationality, "Country of residence": client.currentCountry || client.current_country || enquiry.current_country}) || "<p>Client information has not been provided.</p>"}</section>
+                        <section class="detail-card"><h3>${model.entryPoint === "clients" ? "Selected Enquiry" : "Submitted Pathway"}</h3>${detailRows({"Enquiry reference": enquiry.reference || enquiry.enquiry_reference || enquiry.id, "Submitted on": submitted, "Services requested": services.map(serviceLabel), Destination: destination, Timeframe: timeframe, "Preferred contact": preferredContact, Purpose: enquiry.purpose || travel.purpose || enquiry.business?.purpose, "Enquiry status": displayStatus(enquiry.status)}) || "<p>Submitted pathway details are unavailable.</p>"}</section>
+                        ${model.entryPoint === "clients" ? `<section class="detail-card full-width"><h3>Client Relationship</h3><p>${associatedServices.length ? `Associated services: ${escapeClientDetails(associatedServices.join(", "))}` : "No linked service enquiries are recorded."}</p>${linkedEnquiries.length ? `<div class="client-workspace-list">${linkedEnquiries.map(item => { const itemServices = Array.isArray(item.services) ? item.services : item.services ? [item.services] : item.service ? [item.service] : []; const itemJourney = item.journey || {}; return `<article class="client-workspace-row"><strong>${escapeClientDetails(itemServices.map(serviceLabel).join(", ") || "Service enquiry")}</strong><span>${escapeClientDetails(itemJourney.destination || item.destination || item.travel?.destination || "Destination not recorded")} · ${escapeClientDetails(displayStatus(item.status))}</span><small>${escapeClientDetails(item.reference || item.enquiry_reference || item.id || "Reference unavailable")} · ${escapeClientDetails(formatDate(item.createdAt || item.created_at || item.submitted_at))}</small></article>`; }).join("")}</div>` : ""}${journeySummaries.length ? `<h4>Journey and desk assignments</h4><div class="client-workspace-list">${journeySummaries.map(item => `<article class="client-workspace-row"><strong>${escapeClientDetails(item.title)}</strong><span>${escapeClientDetails(item.stage)} · ${escapeClientDetails(item.desk)}</span></article>`).join("")}</div>` : ""}</section>` : ""}
+                        ${details}
+                        <section class="detail-card full-width"><h3>Additional Information</h3><p>${escapeClientDetails(textValue(additionalInformation) || "Not provided")}</p></section>
                     </div>
-                </details>
-                ${renderJourneyManagement(model)}
+                </section>
+                <section class="client-profile-panel" id="client-profile-panel-onboarding" role="tabpanel" aria-labelledby="client-profile-tab-onboarding" data-client-profile-panel="onboarding" hidden>
+                    <div class="detail-grid"><section class="detail-card full-width"><h3>Portal Onboarding</h3>${renderPortalAccess(model.portalState || model, model.clientId)}</section>${renderAssessment(model, model.clientId) || `<section class="detail-card full-width"><h3>Initial Assessment Payment</h3><p>Finance permission is required to view or manage the initial assessment payment.</p></section>`}</div>
+                </section>
+                ${model.canReadProfessionalAssessment ? `<section class="client-profile-panel" id="client-profile-panel-assessment" role="tabpanel" aria-labelledby="client-profile-tab-assessment" data-client-profile-panel="assessment" hidden>${renderProfessionalAssessments(model)}</section>` : ""}
+                ${model.canReadFinance ? `<section class="client-profile-panel" id="client-profile-panel-finance" role="tabpanel" aria-labelledby="client-profile-tab-finance" data-client-profile-panel="finance" hidden><section class="detail-card full-width"><h3>Finance</h3><p>Payment requests, verification, receipts and financial history remain managed in the existing Finance workspace.</p><button type="button" class="button button-secondary" data-client-profile-route="finance">Open Finance</button></section></section>` : ""}
+                ${hasJourneyContext ? `<section class="client-profile-panel" id="client-profile-panel-journeys" role="tabpanel" aria-labelledby="client-profile-tab-journeys" data-client-profile-panel="journeys" hidden>${journeyPanel}</section>` : ""}
+                ${(isRegistered || (model.canReadDocuments && hasExistingDocuments)) ? `<section class="client-profile-panel" id="client-profile-panel-documents" role="tabpanel" aria-labelledby="client-profile-tab-documents" data-client-profile-panel="documents" hidden>${documentsPanel}</section>` : ""}
+                ${(isRegistered || hasAppointments) ? `<section class="client-profile-panel" id="client-profile-panel-appointments" role="tabpanel" aria-labelledby="client-profile-tab-appointments" data-client-profile-panel="appointments" hidden>${appointmentsPanel}</section>` : ""}
+                ${model.canReadMessages ? `<section class="client-profile-panel" id="client-profile-panel-messages" role="tabpanel" aria-labelledby="client-profile-tab-messages" data-client-profile-panel="messages" hidden>${renderMessageHistory(model)}</section>` : ""}
+                ${model.canReadFollowups ? `<section class="client-profile-panel" id="client-profile-panel-activity" role="tabpanel" aria-labelledby="client-profile-tab-activity" data-client-profile-panel="activity" hidden>${activityPanel}</section>` : ""}
                 ${isAutosEnquiry(enquiry) ? `<section class="detail-card full-width autos-customer-portal-admin" data-autos-customer-portal data-client-id="${escapeClientDetails(model.clientId || client.id || client.client_id || "")}" data-enquiry-id="${escapeClientDetails(enquiry.id || "")}"><p>Loading AUTOS customer transaction tools…</p></section>` : ""}
-                ${isAutosEnquiry(enquiry) ? "" : renderAssessment(model, model.clientId)}
-                ${isAutosEnquiry(enquiry) ? "" : renderAppointments(model, model.clientId)}
-                ${renderClientDocuments(model)}
-                ${renderClientFollowups(model, model.clientId)}
-                ${renderPortalAccess(portalState, model.clientId)}
             </div>
         `;
 
         container.querySelector("[data-close-client-details]")?.addEventListener("click", () => {
             document.getElementById("enquiry-modal")?.classList.add("hidden");
         });
+        container.querySelector("[data-open-linked-client-profile]")?.addEventListener("click", event => {
+            const targetClientId = event.currentTarget.dataset.openLinkedClientProfile;
+            if (targetClientId && typeof window.openAdminClient === "function") window.openAdminClient(targetClientId);
+        });
+        const tabButtons = [...container.querySelectorAll("[data-client-profile-tab]")];
+        const activateTab = button => {
+            const selected = button.dataset.clientProfileTab;
+            tabButtons.forEach(tab => {
+                const active = tab === button;
+                tab.classList.toggle("is-active", active);
+                tab.setAttribute("aria-selected", String(active));
+                tab.tabIndex = active ? 0 : -1;
+            });
+            container.querySelectorAll("[data-client-profile-panel]").forEach(panel => {
+                const active = panel.dataset.clientProfilePanel === selected;
+                panel.hidden = !active;
+                panel.classList.toggle("is-active", active);
+            });
+        };
+        tabButtons.forEach((button, index) => {
+            button.addEventListener("click", () => activateTab(button));
+            button.addEventListener("keydown", event => {
+                if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+                event.preventDefault();
+                const next = event.key === "Home" ? 0 : event.key === "End" ? tabButtons.length - 1
+                    : (index + (event.key === "ArrowRight" ? 1 : -1) + tabButtons.length) % tabButtons.length;
+                tabButtons[next].focus();
+                activateTab(tabButtons[next]);
+            });
+        });
+        container.querySelectorAll("[data-client-profile-route]").forEach(button => {
+            button.addEventListener("click", () => {
+                document.getElementById("enquiry-modal")?.classList.add("hidden");
+                if (button.dataset.clientProfileRoute === "assessments" && typeof window.openAdminAssessmentClient === "function") {
+                    window.openAdminAssessmentClient(button.dataset.clientId || "");
+                    return;
+                }
+                document.querySelector(`.nav-item[data-view="${button.dataset.clientProfileRoute}"]`)?.click();
+            });
+        });
     }
-
     window.LORDBLESS_CLIENT_DETAILS = window.LORDBLESS_CLIENT_DETAILS || {};
     window.LORDBLESS_CLIENT_DETAILS.renderEnquiry = renderEnquiry;
 })();

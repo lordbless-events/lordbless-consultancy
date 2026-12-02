@@ -1249,7 +1249,7 @@
             "";
 
         const logoPath =
-            "../images/service-images/lordbless-header-logo.png";
+            "../LORDBLESS_Brand_Assets/PNG/02_Horizontal_No_Tagline.png";
 
         const companyName =
             "LORDBLESS CONSULTANCY";

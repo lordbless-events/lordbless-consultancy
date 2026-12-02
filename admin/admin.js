@@ -12,6 +12,8 @@ const state = {
 
     currentView: "dashboard",
 
+    assessmentClientFilter: "",
+
     enquiries: [],
 
     portalClients: [],
@@ -60,6 +62,13 @@ const state = {
 
     statusFilter: "all"
 
+};
+
+let LORDBLESS_ADMIN_DASHBOARD_SUMMARY_CACHE = {
+    userId: null,
+    loadedAt: 0,
+    promise: null,
+    values: {}
 };
 
 
@@ -902,8 +911,9 @@ function mapSupabaseEnquiry(record) {
         journey: record.journey || details.journey || {},
         status: record.status || details.status || "new",
         createdAt:
-            record.createdAt || record.created_at ||
-            record.submitted_at || details.submittedAt || "",
+            record.submitted_at || record.submission_timestamp ||
+            details.submittedAt || details.submitted_at ||
+            record.createdAt || record.created_at || details.createdAt || details.created_at || "",
         notes: Array.isArray(record.notes) ? record.notes : details.notes || [],
         followups:
             Array.isArray(record.followups)
@@ -1023,6 +1033,42 @@ function setupAdminDocumentRequestEvents() {
 
 function setupNavigation() {
 
+    const sidebar = document.querySelector(".sidebar");
+    const menuToggle = document.querySelector(".admin-menu-toggle");
+    const sidebarBackdrop = document.querySelector(".admin-sidebar-backdrop");
+    const isCompactNavigation = () => window.innerWidth <= 900;
+
+    const setMobileNavigationOpen = isOpen => {
+        sidebar?.classList.toggle("is-open", isOpen);
+        if (sidebar) sidebar.inert = isCompactNavigation() && !isOpen;
+        document.body.classList.toggle("admin-navigation-open", isOpen);
+        if (menuToggle) {
+            menuToggle.setAttribute("aria-expanded", String(isOpen));
+            menuToggle.setAttribute("aria-label", isOpen ? "Close navigation" : "Open navigation");
+        }
+        if (sidebarBackdrop) {
+            sidebarBackdrop.hidden = !isOpen;
+            sidebarBackdrop.tabIndex = isOpen ? 0 : -1;
+        }
+    };
+
+    setMobileNavigationOpen(false);
+    window.addEventListener("resize", () => {
+        if (!isCompactNavigation()) setMobileNavigationOpen(false);
+        else if (!sidebar?.classList.contains("is-open") && sidebar) sidebar.inert = true;
+    });
+
+    menuToggle?.addEventListener("click", () => {
+        setMobileNavigationOpen(!sidebar?.classList.contains("is-open"));
+    });
+    sidebarBackdrop?.addEventListener("click", () => setMobileNavigationOpen(false));
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && sidebar?.classList.contains("is-open")) {
+            setMobileNavigationOpen(false);
+            menuToggle?.focus();
+        }
+    });
+
     document
         .querySelectorAll(
             ".nav-item[data-view]"
@@ -1035,6 +1081,8 @@ function setupNavigation() {
 
                     const view =
                         button.dataset.view;
+
+                    setMobileNavigationOpen(false);
 
                     state.currentView =
                         view;
@@ -1287,7 +1335,7 @@ function loadAdminAssessmentFinanceRequests() {
     LORDBLESS_ASSESSMENT_FINANCE_LOADED = false;
     LORDBLESS_ASSESSMENT_FINANCE_LOADING = true;
 
-    lordblessSupabase
+    return lordblessSupabase
         .from("client_assessment_payments")
         .select("id, client_id, client_name, client_code, reference, amount, standard_amount, discount_amount, currency, purpose, status, verification_status, payment_instructions, client_payment_submitted_at, client_payment_date, client_payment_reference, verified_by, verified_by_name, verified_at, amount_received, payment_date, transaction_reference, receipt_number, receipt_issued_at, created_at")
         .order("created_at", { ascending: true })
@@ -1365,6 +1413,7 @@ function loadAdminAssessmentFinanceRequests() {
             if (["overview", "payments", "verification", "receipts", "reports"].includes(LORDBLESS_FINANCE_ACTIVE_VIEW)) {
                 renderFinanceView(LORDBLESS_FINANCE_ACTIVE_VIEW);
             }
+            if (state.currentView === "clients") renderAdminClients();
         });
 }
 
@@ -2848,6 +2897,7 @@ function renderView(
 
     state.currentView =
         view;
+    document.body.dataset.adminView = view;
 
     const requiredPermission =
         ADMIN_VIEW_PERMISSIONS[view];
@@ -2996,7 +3046,9 @@ function renderView(
         case "assessments":
 
             if (window.LORDBLESS_ASSESSMENTS?.render) {
-                void window.LORDBLESS_ASSESSMENTS.render(appContent);
+                const clientId = state.assessmentClientFilter;
+                state.assessmentClientFilter = "";
+                void window.LORDBLESS_ASSESSMENTS.render(appContent, clientId ? { clientId } : {});
             } else {
                 renderPlaceholder(
                     "Assessments",
@@ -3371,6 +3423,7 @@ function mapSupabaseJourney(record) {
         internalAssigneeId: record.internal_assignee_id || null,
         deskId: record.desk_id || null,
         desk: assignedDesk?.code || "",
+        deskName: assignedDesk?.name || assignedDesk?.code || "",
         createdAt: record.created_at || "",
         updatedAt: record.updated_at || "",
         isSupabase: true
@@ -3636,7 +3689,25 @@ async function loadAdminDocumentRecords(force = false) {
         lordblessSupabase.from("client_documents").select("*"),
         lordblessSupabase.from("document_requests").select("*")
     ]);
-    const clients = getAdminClients();
+    let clients = getAdminClients();
+    const clientById = new Map(clients.map(client => [String(client.id), client]));
+    const relatedClientIds = [...new Set([...(documentsResult.data || []), ...(requestsResult.data || [])]
+        .map(row => String(row.client_id || "")).filter(id => id && !clientById.has(id)))];
+    if (relatedClientIds.length) {
+        const { data: relatedClients, error: relatedClientsError } = await lordblessSupabase
+            .from("clients")
+            .select("id, client_code, full_name")
+            .in("id", relatedClientIds);
+        if (!relatedClientsError && Array.isArray(relatedClients)) {
+            clients = [...clients, ...relatedClients.map(client => ({
+                ...client,
+                name: client.full_name || "Client",
+                fullName: client.full_name || "Client",
+                clientCode: client.client_code || ""
+            }))];
+            relatedClients.forEach(client => clientById.set(String(client.id), client));
+        }
+    }
     if (documentsResult.error) {
         state.adminDocumentLoadError = documentsResult.error.message || "Client documents could not be loaded.";
     } else {
@@ -3647,7 +3718,7 @@ async function loadAdminDocumentRecords(force = false) {
                 id: row.id,
                 clientId: row.client_id,
                 clientName: client?.name || row.client_name || "Client",
-                clientCode: client?.clientCode || client?.client_code || row.client_code || "ID pending",
+                clientCode: client?.clientCode || client?.client_code || row.client_code || "Not assigned",
                 type: row.document_type || row.type || "other",
                 name: row.document_name || row.name || row.title || row.document_type || "Document",
                 filename: row.file_name || row.original_filename || row.filename || "",
@@ -3673,7 +3744,7 @@ async function loadAdminDocumentRecords(force = false) {
                 id: row.id,
                 clientId: row.client_id,
                 clientName: client?.name || "Client",
-                clientCode: client?.clientCode || client?.client_code || row.client_code || "ID pending",
+                clientCode: client?.clientCode || client?.client_code || row.client_code || "Not assigned",
                 transactionId: row.journey_id || row.client_journey_id || null,
                 transactionTitle: journey?.title || "",
                 documentNames: Array.isArray(row.document_names) ? row.document_names : [requestedName],
@@ -3823,6 +3894,10 @@ function getFilteredAdminClients() {
 
 function renderAdminClients() {
 
+    if (hasPermission(getCurrentUser(), "finance.read") && !LORDBLESS_ASSESSMENT_FINANCE_LOADED && !LORDBLESS_ASSESSMENT_FINANCE_LOADING) {
+        void loadAdminAssessmentFinanceRequests();
+    }
+
     if (!isAdminDocumentLocalDevelopment() && state.adminIdentity?.id && state.adminDocumentsLoadedForUser !== state.adminIdentity.id) {
         void loadAdminDocumentRecords().then(() => {
             if (state.currentView === "clients") renderAdminClients();
@@ -3853,13 +3928,13 @@ function renderAdminClients() {
                     </h2>
 
                     <p class="section-description">
-                        View and manage LORDBLESS client accounts.
+                        View client accounts, active onboarding and linked enquiry records.
                     </p>
 
                 </div>
 
                 <div class="lbc-clients-count">
-                    ${clients.length} of ${allClients.length} clients
+                    ${clients.length} of ${allClients.length} visible records
                 </div>
 
             </div>
@@ -3950,11 +4025,7 @@ function renderAdminClients() {
 
                 ${
                     clients.length
-                        ? clients
-                            .map(
-                                renderAdminClientRow
-                            )
-                            .join("")
+                        ? `<div class="table-wrapper"><table class="admin-client-directory"><thead><tr><th>Client</th><th>Contact</th><th>Registration</th><th>Portal access</th><th>Assigned desk</th><th>Journey</th><th>Documents</th><th></th></tr></thead><tbody>${clients.map(renderAdminClientRow).join("")}</tbody></table></div>`
                         : `
                             <div class="lbc-client-empty">
 
@@ -3986,134 +4057,43 @@ function renderAdminClients() {
    CLIENT ROW
 ========================================================= */
 
-function renderAdminClientRow(
-    client
-) {
-
+function renderAdminClientRow(client) {
     const journeys = getAdminClientJourneys(client.id);
     const journey = journeys[0] || null;
+    const documents = getAdminClientDocuments(client.id);
+    const account = state.portalClientAccounts.find(item => item.client_id === client.id);
+    const paymentRequest = (LORDBLESS_ASSESSMENT_FINANCE_REQUESTS || []).find(item =>
+        String(item.clientUuid || item.clientId || "") === String(client.id)
+    );
+    const canReadRegistration = hasPermission(getCurrentUser(), "finance.read");
+    const registration = paymentRequest?.verificationStatus === "verified" && paymentRequest?.status === "paid"
+        ? "Registered"
+        : paymentRequest
+            ? "Initial payment not verified"
+            : canReadRegistration && LORDBLESS_ASSESSMENT_FINANCE_LOADED
+                ? (LORDBLESS_ASSESSMENT_FINANCE_ERROR ? "Payment status unavailable" : "Review registration")
+                : "Registration unverified";
+    const clientName = client.name || client.fullName || "Unnamed Client";
+    const portalStatus = account?.access_status || client.accessStatus || "not created";
+    const journeyStatus = journey
+        ? `${window.LORDBLESS_JOURNEY_STATE.stageLabelForJourney(journey.stage, journey)} · ${window.LORDBLESS_JOURNEY_STATE.operationalStatusLabel(journey.operationalStatus)}`
+        : "No journey assigned";
+    const assignedDesk = journey
+        ? window.LORDBLESS_ADMIN_ACCESS?.getJourneyDeskLabel(journey) || "Assigned"
+        : "Unassigned";
 
-    const documents =
-        getAdminClientDocuments(
-            client.id
-        );
-
-    const status =
-        getAdminClientStatus(
-            client.id
-        );
-
-    const clientName =
-        client.name ||
-        client.fullName ||
-        "Unnamed Client";
-
-
-    return `
-
-        <article
-            class="lbc-client-row"
-            data-client-id="${escapeHTML(client.id)}"
-        >
-
-            <div class="lbc-client-primary">
-
-                <div class="lbc-client-avatar">
-                    ${escapeHTML(
-                        clientName
-                            .charAt(0)
-                            .toUpperCase()
-                    )}
-                </div>
-
-
-                <div>
-
-                    <h3 class="lbc-client-name">
-                        ${escapeHTML(clientName)}
-                    </h3>
-
-                    <div class="lbc-client-id">
-                        ${escapeHTML(getAdminClientDisplayId(client))}
-                    </div>
-
-                </div>
-
-            </div>
-
-
-            <div class="lbc-client-detail">
-
-                <span class="lbc-client-label">
-                    Email
-                </span>
-
-                <span>
-                    ${escapeHTML(client.email || "—")}
-                </span>
-
-            </div>
-
-
-            <div class="lbc-client-detail">
-
-                <span class="lbc-client-label">
-                    Journey
-                </span>
-
-                <span>
-                    ${
-                        journey
-                            ? escapeHTML(`${journey.title} / ${window.LORDBLESS_JOURNEY_STATE.stageLabelForJourney(journey.stage, journey)} / ${window.LORDBLESS_JOURNEY_STATE.operationalStatusLabel(journey.operationalStatus)}${journeys.length > 1 ? ` (+${journeys.length - 1} more)` : ""}`)
-                            : "—"
-                    }
-                </span>
-
-            </div>
-
-
-            <div class="lbc-client-detail">
-
-                <span class="lbc-client-label">
-                    Documents
-                </span>
-
-                <span>
-                    ${documents.length}
-                </span>
-
-            </div>
-
-
-            <div class="lbc-client-status">
-
-                <span
-                    class="lbc-client-status-badge ${status.value}"
-                >
-                    ${escapeHTML(status.label)}
-                </span>
-
-            </div>
-
-
-            <div class="lbc-client-action">
-
-                <button
-                    type="button"
-                    class="lbc-client-view-btn"
-                    data-client-id="${escapeHTML(client.id)}"
-                >
-                    View Client
-                </button>
-
-            </div>
-
-        </article>
-
-    `;
+    return `<tr>
+        <td><strong>${escapeHTML(clientName)}</strong><br><small>${escapeHTML(getAdminClientDisplayId(client))}</small></td>
+        <td>${escapeHTML(client.email || "—")}<br><small>${escapeHTML(client.whatsapp || "")}</small></td>
+        <td><span class="status ${registration === "Registered" ? "status-completed" : "status-reviewing"}">${escapeHTML(registration)}</span></td>
+        <td><span class="status ${portalStatus === "active" ? "status-completed" : "status-reviewing"}">${escapeHTML(portalStatus.replaceAll("_", " "))}</span></td>
+        <td>${escapeHTML(assignedDesk)}</td>
+        <td>${journey ? `<strong>${escapeHTML(journey.title || journey.journeyType || "Journey")}</strong><br>` : ""}${escapeHTML(journeyStatus)}${journeys.length > 1 ? `<br><small>+${journeys.length - 1} more</small>` : ""}</td>
+        <td>${documents.length}</td>
+        <td><button type="button" class="button button-secondary lbc-client-view-btn" data-client-id="${escapeHTML(client.id)}">View Client</button></td>
+    </tr>`;
 
 }
-
 
 /* =========================================================
    CLIENT EVENTS
@@ -4194,6 +4174,11 @@ function setupAdminClientEvents() {
    CLIENT SUMMARY
 ========================================================= */
 
+window.openAdminAssessmentClient = clientId => {
+    state.assessmentClientFilter = String(clientId || "");
+    document.querySelector('.nav-item[data-view="assessments"]')?.click();
+};
+
 function openAdminClient(
     clientId
 ) {
@@ -4226,9 +4211,10 @@ function openAdminClient(
     }
 
 
-    const linkedEnquiry = state.enquiries.find(enquiry =>
+    const linkedEnquiries = state.enquiries.filter(enquiry =>
         getEnquiryClientId(enquiry) === String(client.id)
     );
+    const linkedEnquiry = linkedEnquiries[0];
     const enquiry = linkedEnquiry || {
         id: null,
         client_id: String(client.id),
@@ -4251,6 +4237,7 @@ function openAdminClient(
         currentCountry: client.currentCountry || client.current_country || linkedClient.currentCountry || linkedClient.current_country || "",
         nationality: client.nationality || linkedClient.nationality || ""
     };
+    enquiry.linkedEnquiries = linkedEnquiries;
     const activeReference = String(enquiry.reference || enquiry.id || client.id);
     const canCreate = Boolean(
         isSupabaseClientId(client.id) &&
@@ -4277,8 +4264,9 @@ function openAdminClient(
         loadClientPortalAccount(client.id),
         loadAdminAssessmentState(client.id, { includeConsultation: !isAutosEnquiryRecord(enquiry), isAutos: isAutosEnquiryRecord(enquiry), enquiryId: enquiry.id }),
         loadAdminJourneys(client.id),
-        loadAdminJourneyAssignees()
-    ]).then(([account, assessment]) => {
+        loadAdminJourneyAssignees(),
+        loadAdminClientMessages(client.id)
+    ]).then(([account, assessment, , , clientMessages]) => {
         if (
             modal.classList.contains("hidden") ||
             enquiryModal.dataset.clientDetailsReference !== activeReference
@@ -4286,6 +4274,8 @@ function openAdminClient(
 
         renderAdminEnquiryClientView(enquiry, {
             ...assessment,
+            clientMessages: clientMessages.messages,
+            clientMessageError: clientMessages.error,
             entryPoint: "clients",
             assignedJourneys: getAdminClientJourneys(client.id),
             account,
@@ -7037,167 +7027,186 @@ function closeAdminDocumentModal() {
    DASHBOARD
 ========================================= */
 
-function renderDashboard() {
-
-    const enquiries =
-        state.enquiries;
-
-
-    const total =
-        enquiries.length;
-
-
-    const newCount =
-        enquiries.filter(
-            enquiry =>
-                enquiry.status === "new"
-        ).length;
-
-
-    const reviewingCount =
-        enquiries.filter(
-            enquiry =>
-                enquiry.status === "reviewing"
-        ).length;
-
-
-    const contactedCount =
-        enquiries.filter(
-            enquiry =>
-                enquiry.status === "contacted"
-        ).length;
-
-
-    appContent.innerHTML = `
-
-        <div class="stats-grid">
-
-            ${statCard(
-                "Total Enquiries",
-                total,
-                "All recorded enquiries"
-            )}
-
-            ${statCard(
-                "New",
-                newCount,
-                "Awaiting review"
-            )}
-
-            ${statCard(
-                "Reviewing",
-                reviewingCount,
-                "Currently being assessed"
-            )}
-
-            ${statCard(
-                "Contacted",
-                contactedCount,
-                "Client contact started"
-            )}
-
-        </div>
-
-
-        ${renderEnquiryDataNotice()}
-
-
-        <section class="section">
-
-            <div class="section-header">
-
-                <div>
-
-                    <h2 class="section-title">
-                        Recent Enquiries
-                    </h2>
-
-                    <div class="section-subtitle">
-                        Latest client enquiries received by LORDBLESS.
-                    </div>
-
-                </div>
-
-
-                <button
-                    class="button"
-                    id="view-all-enquiries"
-                >
-                    View All
-                </button>
-
-            </div>
-
-
-            <div class="table-wrapper">
-
-                ${enquiryTable(
-                    enquiries.slice(
-                        0,
-                        5
-                    )
-                )}
-
-            </div>
-
-        </section>
-
-    `;
-
-
-    const enquiryFilters = [
-        "all",
-        "new",
-        "reviewing",
-        "contacted"
-    ];
-
-    appContent
-        .querySelectorAll(".stats-grid .stat-card")
-        .forEach((card, index) => {
-
-            card.addEventListener(
-                "click",
-                () => {
-
-                    state.statusFilter =
-                        enquiryFilters[index];
-
-                    state.search = "";
-
-                    renderView(
-                        "enquiries"
-                    );
-
-                }
-            );
-
-        });
-
-
-    document
-        .getElementById(
-            "view-all-enquiries"
-        )
-        ?.addEventListener(
-            "click",
-            () => {
-
-                state.currentView =
-                    "enquiries";
-
-                renderView(
-                    "enquiries"
-                );
-
-            }
-        );
-
-
-    attachEnquiryRows();
-
+function getRecentEnquiries(enquiries, limit = 5) {
+    return enquiries
+        .map((enquiry, index) => ({ enquiry, index }))
+        .sort((left, right) => {
+            const leftTime = Date.parse(left.enquiry.submittedAt || left.enquiry.submitted_at || left.enquiry.submission_timestamp || left.enquiry.createdAt || left.enquiry.created_at || "") || 0;
+            const rightTime = Date.parse(right.enquiry.submittedAt || right.enquiry.submitted_at || right.enquiry.submission_timestamp || right.enquiry.createdAt || right.enquiry.created_at || "") || 0;
+            return rightTime - leftTime || left.index - right.index;
+        })
+        .slice(0, limit)
+        .map(item => item.enquiry);
 }
 
+async function loadAdminDashboardSummary() {
+    const user = getCurrentUser();
+    if (!user?.id) return;
+
+    const cache = LORDBLESS_ADMIN_DASHBOARD_SUMMARY_CACHE;
+    if (cache.userId === user.id && cache.loadedAt && Date.now() - cache.loadedAt < 15000) {
+        if (state.currentView === "dashboard") applyDashboardSummaryValues(cache.values);
+        return;
+    }
+    if (cache.userId === user.id && cache.promise) return cache.promise;
+
+    const tasks = [];
+    const addCount = (key, load) => tasks.push({ key, load });
+    const has = permission => hasPermission(user, permission);
+
+    if (has("clients.read") && has("finance.read")) addCount("clients", async () => {
+        const { data, error } = await lordblessSupabase.from("client_assessment_payments")
+            .select("client_id").eq("status", "paid").eq("verification_status", "verified");
+        if (error) throw error;
+        return { count: new Set((data || []).map(payment => payment.client_id).filter(Boolean)).size };
+    });
+    if (has("journeys.read")) addCount("journeys", () => lordblessSupabase
+        .from("client_journeys_internal_access").select("id", { count: "exact", head: true })
+        .eq("operational_status", "active"));
+    if (has("applications.read")) addCount("assessments", async () => {
+        const { data, error } = await lordblessSupabase.rpc("list_client_assessment_queue");
+        if (error) throw error;
+        const awaiting = (data || []).filter(record => (record.enquiries || []).some(enquiry => {
+            const rawServices = Array.isArray(enquiry.services) && enquiry.services.length
+                ? enquiry.services
+                : enquiry.service ? (Array.isArray(enquiry.service) ? enquiry.service : [enquiry.service]) : [];
+            const inferredServices = ["education", "careers", "travel", "business", "mobility", "general"]
+                .filter(key => enquiry[key] && typeof enquiry[key] === "object");
+            const requested = rawServices.length ? rawServices.map(String)
+                : inferredServices.length ? inferredServices
+                    : [enquiry.is_education ? "education" : "general"];
+            return requested.some(service => !(enquiry.service_decisions || []).some(decision => decision.service_code === service));
+        }));
+        return { count: awaiting.length };
+    });
+    if (has("documents.review")) addCount("documents", () => {
+        if (isAdminDocumentLocalDevelopment()) {
+            return { count: getAdminDocumentWorkspaceData().documents.filter(document => document.status === "reviewing").length };
+        }
+        return lordblessSupabase.from("client_documents").select("id", { count: "exact", head: true })
+            .eq("status", "reviewing");
+    });
+    if (has("finance.read")) addCount("payments", async () => {
+        const [assessmentResult, centralResult] = await Promise.all([
+            lordblessSupabase.from("client_assessment_payments")
+                .select("id", { count: "exact", head: true })
+                .not("status", "in", "(paid,cancelled)"),
+            lordblessSupabase.from("client_service_payment_requests")
+                .select("id", { count: "exact", head: true })
+                .not("status", "in", "(paid,cancelled)")
+        ]);
+        if (assessmentResult.error) throw assessmentResult.error;
+        if (centralResult.error) throw centralResult.error;
+        return { count: (assessmentResult.count || 0) + (centralResult.count || 0) };
+    });
+    if (has("consultations.manage")) addCount("appointments", () => lordblessSupabase
+        .from("client_appointments").select("id", { count: "exact", head: true })
+        .eq("status", "scheduled").gte("starts_at", new Date().toISOString()));
+    if (has("followups.read")) addCount("overdueFollowups", () => lordblessSupabase
+        .from("portal_followups").select("id", { count: "exact", head: true })
+        .lt("due_date", new Date().toISOString().slice(0, 10))
+        .not("status", "in", "(completed,cancelled)"));
+
+    const startedForUser = user.id;
+    cache.userId = startedForUser;
+    cache.promise = Promise.all(tasks.map(async task => {
+        try {
+            const result = await task.load();
+            if (result?.error) throw result.error;
+            return [task.key, { value: Number(result?.count || 0), error: false }];
+        } catch (error) {
+            console.warn(`LORDBLESS ADMIN DASHBOARD ${task.key.toUpperCase()} SUMMARY UNAVAILABLE:`, error);
+            return [task.key, { value: "Unavailable", error: true }];
+        }
+    })).then(results => {
+        if (state.authUser?.id !== startedForUser) return;
+        cache.promise = null;
+        cache.loadedAt = Date.now();
+        cache.values = Object.fromEntries(results);
+        if (state.currentView === "dashboard") applyDashboardSummaryValues(cache.values);
+    });
+
+    return cache.promise;
+}
+
+function applyDashboardSummaryValues(values) {
+    Object.entries(values || {}).forEach(([key, result]) => {
+        const element = appContent.querySelector(`[data-dashboard-metric="${key}"]`);
+        if (!element) return;
+        element.textContent = String(result.value);
+        element.title = result.error ? "This count is currently unavailable." : "";
+    });
+}
+
+function renderDashboard() {
+    const user = getCurrentUser();
+    const canReadEnquiries = hasAdminViewPermission(user, "enquiries");
+    const hasLiveEnquiryData = canReadEnquiries && state.enquiryDataSource === "supabase";
+    const enquiries = hasLiveEnquiryData ? state.enquiries : [];
+    const enquiryMetricValue = hasLiveEnquiryData ? null : state.enquiryDataSource === "loading" ? "Loading" : "Unavailable";
+    const total = enquiries.length;
+    const newCount = enquiries.filter(enquiry => enquiry.status === "new").length;
+    const reviewingCount = enquiries.filter(enquiry => enquiry.status === "reviewing").length;
+    const contactedCount = enquiries.filter(enquiry => enquiry.status === "contacted").length;
+    const recentEnquiries = getRecentEnquiries(enquiries);
+    const metrics = [
+        ["enquiries", "New Enquiries", canReadEnquiries ? (hasLiveEnquiryData ? newCount : enquiryMetricValue) : "—", "New submissions to review", "enquiries", "✉", "enquiries.read"],
+        ["clients", "Registered Clients", hasPermission(user, "finance.read") ? "Loading" : "Unavailable", "Initial assessment payment verified", "clients", "♙", "clients.read"],
+        ["journeys", "Active Journeys", "Loading", "Journeys currently in progress", "clients", "➜", "journeys.read"],
+        ["payments", "Payment Follow-up", "Loading", "Open assessment and service requests", "finance", "¤", "finance.read"]
+    ].filter(([key, , , , view, , permission]) =>
+        (key !== "enquiries" || hasAdminViewPermission(user, "enquiries")) &&
+        hasAdminViewPermission(user, view) && hasPermission(user, permission)
+    );
+    const attention = [
+        ["assessments", "Assessments requiring attention", "assessments"],
+        ["documents", "Documents awaiting review", "documents"],
+        ["appointments", "Upcoming appointments", "clients"],
+        ["overdueFollowups", "Overdue follow-ups", "followups"]
+    ].filter(([, , view]) => hasAdminViewPermission(user, view));
+
+    appContent.innerHTML = `
+        <section class="dashboard-primary-grid" aria-label="Operational summary">
+            ${metrics.map(([key, label, initial, description, view, icon]) => `
+                <button type="button" class="dashboard-primary-card" data-dashboard-view="${view}">
+                    <span class="dashboard-primary-icon" aria-hidden="true">${icon}</span>
+                    <span class="dashboard-primary-label">${label}</span>
+                    <strong ${key !== "enquiries" ? `data-dashboard-metric="${key}"` : ""} aria-live="polite">${initial}</strong>
+                    <small>${description}</small>
+                </button>`).join("")}
+        </section>
+        ${canReadEnquiries && hasLiveEnquiryData ? `
+            <div class="dashboard-enquiry-breakdown" aria-label="Enquiry status summary">
+                <span>${total} total enquiries</span><span>${reviewingCount} under review</span><span>${contactedCount} contacted</span>
+            </div>` : ""}
+        ${attention.length ? `
+            <section class="dashboard-overview" aria-labelledby="dashboard-attention-title">
+                <div class="dashboard-overview-heading"><div><h2 id="dashboard-attention-title">Needs Attention</h2><p>Current work requiring a staff action.</p></div></div>
+                <div class="dashboard-attention-grid">${attention.map(([key, label, view]) => `
+                    <button type="button" class="dashboard-attention-card" data-dashboard-view="${view}">
+                        <span>${label}</span><strong data-dashboard-metric="${key}" aria-live="polite">Loading</strong>
+                    </button>`).join("")}</div>
+            </section>` : ""}
+        ${canReadEnquiries && !hasLiveEnquiryData ? `
+            <section class="section" role="status"><p>${state.enquiryDataSource === "loading" ? "Loading live enquiries from Supabase…" : "Live enquiry data is unavailable. No fixture records are shown on the dashboard."}</p>${state.enquiryDataSource === "error" ? `<p>${escapeHTML(state.enquiryLoadError)}</p>` : ""}</section>` : ""}
+        ${hasLiveEnquiryData ? `<section class="section dashboard-recent-enquiries">
+            <div class="section-header"><div><h2 class="section-title">Recent Enquiries</h2><div class="section-subtitle">Newest submissions received by LORDBLESS.</div></div><button class="button button-secondary" id="view-all-enquiries" type="button">View All</button></div>
+            <div class="table-wrapper">${enquiryTable(recentEnquiries)}</div>
+        </section>` : ""}
+    `;
+
+    appContent.querySelectorAll("[data-dashboard-view]").forEach(button => button.addEventListener("click", () => {
+        state.currentView = button.dataset.dashboardView;
+        renderView(state.currentView);
+    }));
+    document.getElementById("view-all-enquiries")?.addEventListener("click", () => {
+        state.currentView = "enquiries";
+        state.statusFilter = "all";
+        renderView("enquiries");
+    });
+    attachEnquiryRows();
+    void loadAdminDashboardSummary();
+}
 
 /* =========================================
    ENQUIRIES
@@ -7413,7 +7422,7 @@ function getFilteredEnquiries() {
             .toLowerCase();
 
 
-    return state.enquiries.filter(
+    return getRecentEnquiries(state.enquiries, state.enquiries.length).filter(
         enquiry => {
 
             const matchesStatus =
@@ -7577,11 +7586,7 @@ function enquiryTable(
                                 </td>
 
 
-                                <td>
-                                    ${escapeHTML(
-                                        enquiry.journey.destination
-                                    )}
-                                </td>
+                                <td>${escapeHTML(getEnquiryDestination(enquiry) || "—")}</td>
 
 
                                 <td>
@@ -7603,7 +7608,7 @@ function enquiryTable(
 
 
                                 <td>
-                                    ${formatDate(
+                                    ${formatAdminDate(
                                         enquiry.createdAt
                                     )}
                                 </td>
@@ -7612,15 +7617,15 @@ function enquiryTable(
                                     <button
                                         type="button"
                                         class="button button-secondary"
-                                        data-view-client
+                                        data-view-enquiry
                                         data-enquiry-reference="${escapeHTML(
                                             enquiry.reference || ""
                                         )}"
-                                        aria-label="View client details for ${escapeHTML(
+                                        aria-label="View enquiry details for ${escapeHTML(
                                             enquiry.reference || "this enquiry"
                                         )}"
                                     >
-                                        VIEW CLIENT
+                                        VIEW ENQUIRY
                                     </button>
                                 </td>
 
@@ -7637,6 +7642,28 @@ function enquiryTable(
 
     `;
 
+}
+
+function getEnquiryDestination(enquiry = {}) {
+    const journey = enquiry.journey && typeof enquiry.journey === "object" ? enquiry.journey : {};
+    const travel = enquiry.travel && typeof enquiry.travel === "object" ? enquiry.travel : {};
+    const education = enquiry.education && typeof enquiry.education === "object" ? enquiry.education : {};
+    const destination =
+        journey.destination || enquiry.destination || travel.destination ||
+        education.destination || enquiry.mobility?.destination || "";
+    if (destination && typeof destination === "object") {
+        return [destination.city, destination.region, destination.country, destination.name]
+            .filter(Boolean).join(", ").trim();
+    }
+    return String(destination || "").trim();
+}
+
+function formatAdminDate(value) {
+    if (!value) return "—";
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString("en-GB", {
+        day: "2-digit", month: "short", year: "numeric"
+    });
 }
 
 
@@ -7672,9 +7699,7 @@ function attachEnquiryRows() {
     });
 
     document
-        .querySelectorAll(
-            "[data-view-client]"
-        )
+        .querySelectorAll("[data-view-enquiry]")
         .forEach(button => {
 
             button.addEventListener(
@@ -7765,8 +7790,12 @@ function renderAdminEnquiryClientView(enquiry, portalState) {
             enquiry,
             client: enquiry.client || {},
             clientId: getEnquiryClientId(enquiry),
+            linkedEnquiries: enquiry.linkedEnquiries || [],
+            canOpenClientProfile: hasPermission(getCurrentUser(), "clients.read"),
             entryPoint: portalState?.entryPoint || "enquiries",
             assignedJourneys: portalState?.assignedJourneys || getAdminClientJourneys(clientId),
+            canReadProfessionalAssessment: hasPermission(getCurrentUser(), "applications.read"),
+            canReadFinance: hasPermission(getCurrentUser(), "finance.read"),
             canReadJourneys: hasPermission(getCurrentUser(), "journeys.read") || hasPermission(getCurrentUser(), "autos.manage"),
             canWriteJourneys: hasPermission(getCurrentUser(), "journeys.write") || hasPermission(getCurrentUser(), "autos.manage"),
             portalState: portalState || {},
@@ -7779,6 +7808,13 @@ function renderAdminEnquiryClientView(enquiry, portalState) {
             appointments: portalState?.appointments || [],
             appointmentError: portalState?.appointmentError || "",
             canManageAppointments: !autosEnquiry && hasPersistentClient && hasPermission(getCurrentUser(), "consultations.manage"),
+            canReadMessages: hasPersistentClient && (hasPermission(getCurrentUser(), "messages.read") || hasPermission(getCurrentUser(), "consultations.manage")),
+            clientMessages: portalState?.clientMessages || [],
+            clientMessageError: portalState?.clientMessageError || "",
+            professionalAssessments: portalState?.professionalAssessments || [],
+            clientQuestionnaires: portalState?.clientQuestionnaires || [],
+            professionalAssessmentHistory: portalState?.professionalAssessmentHistory || [],
+            professionalAssessmentError: portalState?.professionalAssessmentError || "",
             clientDocuments,
             documentAttentionCount,
             documentRequests: portalState?.documentRequests || [],
@@ -7942,6 +7978,37 @@ function renderAdminEnquiryClientView(enquiry, portalState) {
     });
 }
 
+async function loadAdminClientMessages(clientId) {
+    const user = getCurrentUser();
+    const canReadConsultationMessages = hasPermission(user, "messages.read");
+    const canReadAppointmentMessages = hasPermission(user, "consultations.manage");
+    const loads = [];
+
+    if (canReadConsultationMessages) {
+        loads.push(lordblessSupabase.from("client_consultation_notifications")
+            .select("id, client_id, event_type, title, message, created_at, read_at")
+            .eq("client_id", clientId)
+            .order("created_at", { ascending: false }));
+    }
+    if (canReadAppointmentMessages) {
+        loads.push(lordblessSupabase.from("client_appointment_notifications")
+            .select("id, client_id, event_type, title, message, created_at, read_at")
+            .eq("client_id", clientId)
+            .order("created_at", { ascending: false }));
+    }
+    if (!loads.length) return { messages: [], error: "Message permission is required." };
+
+    const results = await Promise.all(loads);
+    const errors = results.filter(result => result.error).map(result => result.error.message || "Message history could not be loaded.");
+    const messages = results.flatMap(result => (result.data || []).map(item => ({
+        ...item,
+        createdAt: item.created_at,
+        readAt: item.read_at,
+        type: item.event_type
+    }))).sort((left, right) => (Date.parse(right.createdAt || "") || 0) - (Date.parse(left.createdAt || "") || 0));
+    return { messages, error: errors.join(" ") };
+}
+
 
 async function loadAdminAssessmentState(clientId, { includeConsultation = true, isAutos = false, enquiryId = null } = {}) {
     isAutos = isAutos || (hasPermission(getCurrentUser(), "autos.manage") && state.enquiries.some(enquiry =>
@@ -7965,6 +8032,31 @@ async function loadAdminAssessmentState(clientId, { includeConsultation = true, 
         canReadFollowups: hasPermission(getCurrentUser(), "followups.read") || (isAutos && hasPermission(getCurrentUser(), "autos.manage")),
         canWriteFollowups: hasPermission(getCurrentUser(), "followups.write") || (isAutos && hasPermission(getCurrentUser(), "autos.manage"))
     };
+    result.professionalAssessments = [];
+    result.clientQuestionnaires = [];
+    result.professionalAssessmentHistory = [];
+    result.professionalAssessmentError = "";
+    if (hasPermission(getCurrentUser(), "applications.read")) {
+        const [decisionsResult, questionnairesResult, historyResult] = await Promise.all([
+            lordblessSupabase.from("client_assessment_decisions")
+                .select("id,client_id,enquiry_id,service_code,decision,assessment_reason,admin_comments,reviewer_name,reviewed_at,updated_at")
+                .eq("client_id", clientId).order("updated_at", { ascending: false }),
+            lordblessSupabase.from("client_assessments")
+                .select("id,client_id,enquiry_id,status,current_step,submitted_at,updated_at")
+                .eq("client_id", clientId).order("updated_at", { ascending: false }),
+            lordblessSupabase.from("client_assessment_decision_history")
+                .select("id,client_id,enquiry_id,service_code,previous_decision,decision,assessment_reason,admin_comments,reviewer_name,changed_at")
+                .eq("client_id", clientId).order("changed_at", { ascending: false }).limit(25)
+        ]);
+        const assessmentErrors = [decisionsResult, questionnairesResult, historyResult]
+            .filter(query => query.error).map(query => query.error.message || "Assessment information could not be loaded.");
+        if (assessmentErrors.length) result.professionalAssessmentError = assessmentErrors.join(" ");
+        else {
+            result.professionalAssessments = decisionsResult.data || [];
+            result.clientQuestionnaires = questionnairesResult.data || [];
+            result.professionalAssessmentHistory = historyResult.data || [];
+        }
+    }
     if (result.canReadDocuments) {
         let requestsQuery = lordblessSupabase.from("document_requests").select("*").eq("client_id", clientId).order("created_at", { ascending: false });
         if (scopedEnquiryId) requestsQuery = requestsQuery.eq("enquiry_id", scopedEnquiryId);
@@ -7991,7 +8083,20 @@ async function loadAdminAssessmentState(clientId, { includeConsultation = true, 
         if (scopedEnquiryId) followupsQuery = followupsQuery.eq("enquiry_id", scopedEnquiryId);
         const { data, error } = await followupsQuery;
         if (error) result.followupError = error.message || "Follow-up records could not be loaded.";
-        else result.clientFollowups = data || [];
+        else {
+            const followups = data || [];
+            const staffIds = [...new Set(followups.map(item => item.assigned_to).filter(Boolean))];
+            let staffNames = new Map();
+            if (staffIds.length) {
+                const staffResult = await lordblessSupabase.from("staff_profiles")
+                    .select("user_id,display_name").in("user_id", staffIds);
+                if (!staffResult.error) staffNames = new Map((staffResult.data || []).map(person => [person.user_id, person.display_name]));
+            }
+            result.clientFollowups = followups.map(item => ({
+                ...item,
+                assigned_staff_name: item.assigned_to ? staffNames.get(item.assigned_to) || "Staff member" : "Unassigned"
+            }));
+        }
     }
     if (includeConsultation && hasPermission(getCurrentUser(), "finance.read")) {
         const { data: payment, error: paymentError } = await lordblessSupabase
@@ -8363,7 +8468,22 @@ async function openAdminEnquiryClient(reference) {
 
     if (!isSupabaseClientId(clientId)) {
         renderAdminEnquiryClientView(enquiry, {
-            error: "This enquiry is not linked to a production client record.",
+            entryPoint: "enquiries",
+            assignedJourneys: [],
+            canReadJourneys: false,
+            canWriteJourneys: false,
+            canReadAssessment: false,
+            canCreateAssessment: false,
+            canScheduleConsultation: false,
+            canManageAppointments: false,
+            canReadDocuments: false,
+            canReadFollowups: false,
+            canWriteFollowups: false,
+            clientDocuments: [],
+            documentRequests: [],
+            appointments: [],
+            clientFollowups: [],
+            portalState: { account: null, canCreate: false },
             canCreate: false,
             account: null
         });
@@ -8371,11 +8491,12 @@ async function openAdminEnquiryClient(reference) {
     }
 
     try {
-        const [account, assessment] = await Promise.all([
+        const [account, assessment, , , clientMessages] = await Promise.all([
             loadClientPortalAccount(clientId),
             loadAdminAssessmentState(clientId, { includeConsultation: !isAutosEnquiryRecord(enquiry), isAutos: isAutosEnquiryRecord(enquiry), enquiryId: enquiry.id }),
             loadAdminJourneys(clientId),
-            loadAdminJourneyAssignees()
+            loadAdminJourneyAssignees(),
+            loadAdminClientMessages(clientId)
         ]);
         if (
             enquiryModal.dataset.clientDetailsReference !== String(reference || "") ||
@@ -8384,6 +8505,8 @@ async function openAdminEnquiryClient(reference) {
 
         renderAdminEnquiryClientView(enquiry, {
             ...assessment,
+            clientMessages: clientMessages.messages,
+            clientMessageError: clientMessages.error,
             account,
             canCreate: canCreate && !account,
             canManageAccess: canCreate,
@@ -8984,11 +9107,22 @@ function formatServices(
 
     return services
         .map(
-            service =>
-                service.replace(
-                    /-/g,
-                    " "
-                )
+            service => {
+                const normalized = String(service || "").toLowerCase().replace(/[-_]/g, " ").trim();
+                const labels = {
+                    education: "Global Education",
+                    careers: "Global Careers",
+                    "travel tourism": "Travel & Tourism",
+                    travel: "Travel & Tourism",
+                    tourism: "Travel & Tourism",
+                    "business services": "Business Services",
+                    business: "Business Services",
+                    "gold services": "Gold Services",
+                    mobility: "Global Settlement",
+                    autos: "LORDBLESS AUTOS"
+                };
+                return labels[normalized] || normalized.replace(/\b\w/g, character => character.toUpperCase());
+            }
         )
         .join(", ");
 

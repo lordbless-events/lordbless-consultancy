@@ -123,18 +123,18 @@
         if (!labels.length) {
             if (enquiry?.is_education || enquiry?.education) return "Global Education";
             if (enquiry?.careers) return "Global Careers";
-            if (enquiry?.travel) return "Travel Desk";
-            if (enquiry?.business) return "Business Desk";
-            if (enquiry?.mobility) return "Global Settlement";
+            if (enquiry?.travel) return "Travel & Tourism";
+            if (enquiry?.business) return "Business Services & China Desk";
+            if (enquiry?.mobility) return "Gold Services";
             return "Consultancy Service";
         }
         const mapped = labels.map(label => {
             const key = label.toLowerCase().replace(/[ _-]+/g, " ").trim();
             if (/education|study|university/.test(key)) return "Global Education";
             if (/career|employment|work|job/.test(key)) return "Global Careers";
-            if (/travel|tourism/.test(key)) return "Travel Desk";
-            if (/business|trade/.test(key)) return "Business Desk";
-            if (/mobility|settlement|migration/.test(key)) return "Global Settlement";
+            if (/travel|tourism/.test(key)) return "Travel & Tourism";
+            if (/business|trade/.test(key)) return "Business Services & China Desk";
+            if (/mobility|settlement|migration|gold/.test(key)) return "Gold Services";
             return label.replace(/[ _-]+/g, " ").replace(/\b\w/g, letter => letter.toUpperCase());
         });
         return [...new Set(mapped)].join(", ");
@@ -283,17 +283,17 @@
             </tr>`;
         }).join("");
         const dashboardCards = [
-            ["", "Total Assessments", allRows.length],
-            ["awaiting", "Awaiting Assessment", allRows.filter(({ record }) => isAwaiting(record)).length],
-            ["under_review", "Under Review", allRows.filter(({ record }) => isUnderReview(record)).length],
-            ["approved", "Approved", allRows.filter(({ record }) => hasDecision(record, "approved")).length],
+            ["", "Clients in Assessment Queue", allRows.length],
+            ["awaiting", "Awaiting Service Decision", allRows.filter(({ record }) => isAwaiting(record)).length],
+            ["under_review", "Questionnaire Under Review", allRows.filter(({ record }) => isUnderReview(record)).length],
+            ["approved", "Clients with Approved Decision", allRows.filter(({ record }) => hasDecision(record, "approved")).length],
             ["on_hold", "On Hold", allRows.filter(({ record }) => hasDecision(record, "on_hold")).length],
             ["rejected", "Rejected", allRows.filter(({ record }) => hasDecision(record, "rejected")).length]
         ].map(([value, label, count]) => `<button type="button" class="assessment-stat-card ${filters.dashboard === value ? "is-active" : ""}" data-dashboard-filter="${escape(value)}" aria-pressed="${filters.dashboard === value}"><span>${escape(label)}</span><strong>${count}</strong></button>`).join("");
         state.container.innerHTML = `<section class="section assessment-workspace">
             <div class="section-header"><div><p class="section-eyebrow">INTERNAL ADMINISTRATION</p><h2 class="section-title">Assessments</h2><p class="section-subtitle">Review client enquiries, applicable questionnaires, consultation findings and professional assessment decisions across all services.</p></div><button type="button" class="button button-secondary" data-assessment-refresh ${state.loading ? "disabled" : ""}>Refresh</button></div>
             ${state.error ? `<p class="section-subtitle" role="alert">${escape(state.error)}</p>` : ""}${state.loading ? '<p class="section-subtitle" role="status">Loading assessment records…</p>' : ""}${state.message ? `<p class="section-subtitle" role="status">${escape(state.message)}</p>` : ""}
-            ${allRows.length ? `<div class="assessment-stats-grid">${dashboardCards}</div><div class="assessment-filters">
+            ${allRows.length ? `<div class="assessment-stats-grid">${dashboardCards}</div><p class="assessment-counts-note">These are client-level indicators. A client can appear in more than one category when several services or questionnaire activity apply.</p><div class="assessment-filters">
                 <label>Search client or enquiry<input type="search" data-filter="search" placeholder="Name, Client ID or enquiry reference" value="${escape(filters.search)}"></label>
                 <label>Desk<select data-filter="desk"><option value="">All desks</option>${deskOptions.map(value => `<option value="${escape(value)}" ${value === filters.desk ? "selected" : ""}>${escape(value)}</option>`).join("")}</select></label>
                 <label>Service<select data-filter="service"><option value="">All services</option>${serviceOptions.map(value => `<option value="${escape(value)}" ${value === filters.service ? "selected" : ""}>${escape(value)}</option>`).join("")}</select></label>
@@ -604,8 +604,11 @@
         }
     }
 
-    async function render(container) {
+    async function render(container, options = {}) {
         state.container = container;
+        if (options.clientId) {
+            state.filters = { search: String(options.clientId), desk: "", service: "", status: "", decision: "", dashboard: "" };
+        }
         state.selectedClientId = null;
         state.selectedEnquiryId = null;
         state.reviewDetails = null;

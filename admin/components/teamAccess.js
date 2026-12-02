@@ -270,7 +270,7 @@
             const roles = roleCodesFor(staff.user_id);
             const desks = desksFor(staff.user_id);
             return `<tr>
-                <td data-label="Staff member"><strong class="ta-staff-name">${esc(staff.display_name || "Staff member")}</strong><small>${esc(staff.email || "Email unavailable")}</small></td>
+                <td data-label="Staff member"><div class="ta-staff-identity"><strong class="ta-staff-name">${esc(staff.display_name || "Staff member")}</strong><small>${esc(staff.email || "Email unavailable")}</small></div></td>
                 <td data-label="Functional role">${roles.map(role => `<span class="ta-chip ${role === "overall_admin" ? "ta-chip-admin" : ""}">${esc(ROLE_LABELS[role] || role)}</span>`).join(" ") || `<span class="ta-muted">No role assigned</span>`}</td>
                 <td data-label="Assigned desks">${desks.map(id => `<span class="ta-chip">${esc(deskName(id))}</span>`).join(" ") || `<span class="ta-muted">No desk assigned</span>`}</td>
                 <td data-label="Status"><span class="ta-status ${staff.active ? "is-active" : "is-inactive"}">${staff.active ? "Active" : "Inactive"}</span></td>
