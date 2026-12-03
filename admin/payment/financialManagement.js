@@ -38,6 +38,8 @@
     const LEGACY_INCOME_CATEGORIES = ["other_organisational_income", "investment_income", "refund_recovery", "other_income"];
     const LEGACY_EXPENSE_CATEGORIES = ["internet_wifi", "ai_subscriptions", "software_subscriptions", "electricity", "office_expenses", "staff_remuneration", "staff_allowances", "marketing_advertising", "transport_logistics", "professional_services", "equipment_maintenance", "other_expenses"];
     const state = { container: null, view: "reports", reportType: "performance", entries: [], payments: [], centralPayments: [], centralRequests: [], centralSubmissions: [], accounts: [], accountTransactions: [], reconciliations: [], accountSupport: false, correctionSupport: false, corrections: [], selectedAccountId: "", statementFrom: "", statementTo: "", transactionSearch: "", transactionType: "all", selectedTransaction: "", refundKeys: new Map(), correctionKeys: new Map(), operationKeys: new Map(), period: "month", from: "", to: "", currency: "GHS", division: "all", error: "", success: "", loading: false, busy: false };
+    let recordsLoadedAt = 0;
+    let recordsLoadPromise = null;
 
     function escape(value) {
         return String(value == null ? "" : value).replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" })[character]);
@@ -203,6 +205,95 @@
             @media (max-width: 600px) { .fm-division-row { grid-template-columns: 1fr; gap: 6px; } }
             @media (max-width: 650px) { .fm-transaction-detail dl { grid-template-columns: 1fr; gap: 3px; } .fm-transaction-detail dd { margin-bottom: 8px; } .fm-template-shell { padding: 12px; } .fm-modal-backdrop { padding:8px; align-items:end; } .fm-modal { max-height:92vh; padding:12px; border-radius:12px 12px 0 0; } }
             .lbc-finance-management [hidden] { display: none !important; }
+            .fm-dashboard { display:grid; grid-template-columns:minmax(0,2.7fr) minmax(250px,1fr); align-items:start; gap:14px; }
+            .fm-dashboard-main, .fm-dashboard-ops { display:grid; align-content:start; gap:12px; min-width:0; }
+            .fm-dashboard-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+            .fm-dashboard-head h2 { margin:0; color:#262A28; font:700 22px/1.2 Montserrat,"Open Sans",Arial,sans-serif; }
+            .fm-dashboard-head p { margin:4px 0 0; color:#59635F; font-size:12px; }
+            .fm-dashboard-tools { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px; }
+            .fm-dashboard-filters { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; padding:0; border:0; background:transparent; }
+            .fm-dashboard-filters label { flex:initial; gap:4px; color:#59635F; font-size:10px; font-weight:700; }
+            .fm-dashboard-filters select { min-height:36px; padding:6px 9px; font-size:12px; }
+            .fm-dashboard-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px; }
+            .fm-dashboard-metric { display:grid; grid-template-columns:28px minmax(0,1fr); gap:3px 7px; align-content:start; min-width:0; min-height:105px; padding:10px; border:1px solid #E7E2D9; border-radius:11px; background:#FFFDFA; }
+            .fm-dashboard-metric:nth-child(1), .fm-dashboard-metric:nth-child(3) { background:#EAF4F0; }
+            .fm-dashboard-metric:nth-child(2) { background:#FFF0E8; }
+            .fm-dashboard-metric:nth-child(4) { background:#FBF4E9; }
+            .fm-dashboard-metric-icon { grid-row:span 3; color:#006B54; font-size:21px; line-height:1; }
+            .fm-dashboard-metric-icon svg { display:block; width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+            .fm-dashboard-metric:nth-child(2) .fm-dashboard-metric-icon, .fm-dashboard-metric:nth-child(4) .fm-dashboard-metric-icon { color:#F46A25; }
+            .fm-dashboard-metric span { color:#59635F; font-size:10px; font-weight:600; }
+            .fm-dashboard-metric strong { min-width:0; color:#262A28; font:700 16px/1.2 Montserrat,"Open Sans",Arial,sans-serif; overflow-wrap:anywhere; }
+            .fm-dashboard-metric small { color:#59635F; font-size:9px; }
+            .fm-dashboard-charts { display:grid; grid-template-columns:minmax(0,1.38fr) minmax(0,1fr); gap:10px; min-width:0; }
+            .fm-dashboard-chart { min-width:0; padding:12px; border:1px solid #E7E2D9; border-radius:11px; background:#FFFDFA; }
+            .fm-dashboard-chart h3 { margin:0 0 8px; color:#262A28; font:700 13px/1.3 Montserrat,"Open Sans",Arial,sans-serif; }
+            .fm-dashboard-trend-wrap { width:100%; min-width:0; overflow-x:auto; overscroll-behavior-inline:contain; }
+            .fm-dashboard-trend { display:block; width:auto; max-width:none; min-width:520px; height:auto; min-height:145px; }
+            .fm-dashboard-trend text { fill:#68736e; font:9px "Open Sans",Arial,sans-serif; }
+            .fm-dashboard-trend .gridline { stroke:#E7E2D9; stroke-width:1; }
+            .fm-dashboard-trend .income-area { fill:#006B54; fill-opacity:.10; }
+            .fm-dashboard-trend .expense-area { fill:#F46A25; fill-opacity:.09; }
+            .fm-dashboard-trend .income-line { fill:none; stroke:#006B54; stroke-width:2.5; }
+            .fm-dashboard-trend .expense-line { fill:none; stroke:#F46A25; stroke-width:2.5; }
+            .fm-dashboard-trend .income-dot { fill:#FFFDFA; stroke:#006B54; stroke-width:2; }
+            .fm-dashboard-trend .expense-dot { fill:#FFFDFA; stroke:#F46A25; stroke-width:2; }
+            .fm-dashboard-legend { display:flex; flex-wrap:wrap; gap:12px; margin:4px 0 0; color:#59635F; font-size:10px; }
+            .fm-dashboard-legend span::before { content:""; display:inline-block; width:8px; height:8px; margin-right:5px; border-radius:50%; background:#006B54; }
+            .fm-dashboard-legend span + span::before { background:#F46A25; }
+            .fm-dashboard-donut-wrap { display:grid; grid-template-columns:minmax(90px,.8fr) minmax(0,1.2fr); gap:9px; align-items:center; }
+            .fm-dashboard-donut { display:block; width:100%; max-width:142px; height:auto; margin:auto; }
+            .fm-dashboard-donut circle { fill:none; stroke-width:17; }
+            .fm-dashboard-donut-center { fill:#262A28 !important; stroke:none !important; font:700 11px Montserrat,"Open Sans",Arial,sans-serif; text-anchor:middle; }
+            .fm-dashboard-donut-sub { fill:#59635F !important; stroke:none !important; font:9px "Open Sans",Arial,sans-serif; text-anchor:middle; }
+            .fm-dashboard-division-legend { display:grid; gap:6px; min-width:0; }
+            .fm-dashboard-division-legend div { display:grid; grid-template-columns:8px minmax(0,1fr) auto; align-items:center; gap:5px; font-size:9px; }
+            .fm-dashboard-division-legend i { width:8px; height:8px; border-radius:50%; }
+            .fm-dashboard-division-legend span { min-width:0; overflow-wrap:anywhere; }
+            .fm-dashboard-division-legend strong { white-space:nowrap; }
+            .fm-dashboard-transactions { padding:0; overflow:hidden; }
+            .fm-dashboard-transactions .fm-toolbar { padding:10px 12px 6px; align-items:center; }
+            .fm-dashboard-transactions h3 { margin:0; color:#262A28; font:700 13px Montserrat,"Open Sans",Arial,sans-serif; }
+            .fm-dashboard-transactions .fm-table { min-width:650px; font-size:10px; }
+            .fm-dashboard-transactions .fm-table th { font-size:9px; }
+            .fm-dashboard-transactions .fm-table th, .fm-dashboard-transactions .fm-table td { padding:7px 8px; }
+            .fm-dashboard-transactions .fm-table td:first-child, .fm-dashboard-transactions .fm-table td:nth-child(2), .fm-dashboard-transactions .fm-table td:nth-last-child(2) { white-space:nowrap; }
+            .fm-dashboard-ops .fm-panel { padding:12px; }
+            .fm-dashboard-ops h3 { margin:0; color:#262A28; font:700 14px Montserrat,"Open Sans",Arial,sans-serif; }
+            .fm-dashboard-quick-actions { display:grid; gap:7px; }
+            .fm-dashboard-quick-actions .button { width:100%; min-height:36px; justify-content:center; }
+            .fm-dashboard-quick-actions .button-primary { background:#006B54; border-color:#006B54; }
+            .fm-dashboard-quick-actions .button-outline { border-color:#006B54; color:#006B54; background:#FFFDFA; }
+            .fm-dashboard-quick-actions .button-outline:hover { background:#EAF4F0; }
+            .fm-dashboard-instruction { margin:0; color:#59635F; font-size:10px; line-height:1.45; overflow-wrap:anywhere; }
+            .fm-dashboard-account { padding:7px 0; border-top:1px solid #E7E2D9; }
+            .fm-dashboard-account:first-of-type { margin-top:4px; }
+            .fm-dashboard-account strong { display:block; color:#262A28; font-size:11px; }
+            .fm-dashboard-account span { color:#59635F; font-size:9px; }
+            .fm-dashboard-activity-panel .fm-toolbar { align-items:center; }
+            .fm-dashboard-activity { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; margin-top:9px; }
+            .fm-dashboard-activity article { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:3px 8px; min-width:0; padding:8px; border:1px solid #E7E2D9; border-radius:8px; background:#FFFDFA; }
+            .fm-dashboard-activity article span { color:#59635F; font-size:10px; }
+            .fm-dashboard-activity article strong { color:#004D3C; font:700 17px/1 Montserrat,"Open Sans",Arial,sans-serif; }
+            .fm-dashboard-activity article small { grid-column:1/-1; color:#68736e; font-size:9px; }
+            .fm-dashboard-status-badge { display:inline-flex; align-items:center; padding:3px 7px; border-radius:999px; background:#EEF2F0; color:#3F4A45; font-size:9px; font-weight:700; }
+            .fm-dashboard-status-badge.is-verified, .fm-dashboard-status-badge.is-paid, .fm-dashboard-status-badge.is-completed { background:#E4F4EB; color:#17643F; }
+            .fm-dashboard-status-badge.is-pending, .fm-dashboard-status-badge.is-requested, .fm-dashboard-status-badge.is-partially-paid, .fm-dashboard-status-badge.is-awaiting-verification { background:#FFF3D9; color:#795400; }
+            .fm-dashboard-status-badge.is-rejected, .fm-dashboard-status-badge.is-cancelled, .fm-dashboard-status-badge.is-voided { background:#FDE8E7; color:#9F332D; }
+            .fm-dashboard-receipt { display:grid; gap:6px; margin-top:8px; padding:9px; border:1px solid #e7e2d9; border-radius:9px; background:#fffdfa; font-size:9px; }
+            .fm-dashboard-receipt-head { display:flex; align-items:center; justify-content:space-between; gap:6px; }
+            .fm-dashboard-receipt-head strong { color:#004D3C; font:700 12px Montserrat,"Open Sans",Arial,sans-serif; }
+            .fm-dashboard-receipt dl { display:grid; grid-template-columns:minmax(60px,.7fr) minmax(0,1.3fr); gap:5px 7px; margin:0; }
+            .fm-dashboard-receipt dt { color:#59635F; }
+            .fm-dashboard-receipt dd { margin:0; font-weight:600; overflow-wrap:anywhere; }
+            .fm-dashboard-receipt .receipt-paid { color:#006B54; font-weight:700; }
+            .fm-dashboard [data-dashboard-receipt] { width:100%; }
+            .lbc-dashboard-receipt-overlay { position:fixed; inset:0; z-index:10050; display:grid; place-items:center; padding:16px; background:#10191599; }
+            .lbc-dashboard-receipt-dialog { width:min(900px,100%); max-height:92vh; overflow:auto; padding:20px; border-radius:12px; background:#FFFDFA; }
+            .lbc-dashboard-receipt-dialog > button { display:block; margin:0 0 12px auto; }
+            @media (max-width:1150px) { .fm-dashboard { grid-template-columns:minmax(0,1fr); } .fm-dashboard-ops { grid-template-columns:repeat(3,minmax(0,1fr)); align-items:start; } }
+            @media (max-width:800px) { .fm-dashboard-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } .fm-dashboard-charts { grid-template-columns:minmax(0,1fr); } .fm-dashboard-ops { grid-template-columns:repeat(2,minmax(0,1fr)); } .fm-dashboard-ops > :last-child { grid-column:1/-1; } }
+            @media (max-width:520px) { .fm-dashboard-head { align-items:flex-start; flex-direction:column; } .fm-dashboard-tools { justify-content:flex-start; } .fm-dashboard-filters { grid-template-columns:1fr; } .fm-dashboard-ops { grid-template-columns:minmax(0,1fr); } .fm-dashboard-ops > :last-child { grid-column:auto; } .fm-dashboard-metric { min-height:92px; padding:8px; } .fm-dashboard-metric strong { font-size:14px; } .fm-dashboard-chart { padding:10px; } }
             @media print {
                 .fm-toolbar, .fm-filters, .fm-actions, .fm-edit, .fm-status { display: none !important; }
                 .fm-report-title { display: block; }
@@ -255,6 +346,169 @@
     function money(value, currency) {
         return new Intl.NumberFormat("en-GB", { style: "currency", currency, currencyDisplay: "code" }).format(Number(value) || 0);
     }
+    function renderDashboardTrend(rows, currency) {
+        if (!rows.length) return `<p class="fm-dashboard-instruction">No income or expense activity is recorded for this period.</p>`;
+        const width = Math.max(520, rows.length * 68), left = 100, right = width - 12, top = 16, bottom = 164;
+        const peak = Math.max(1, ...rows.flatMap(([, value]) => [value.income, value.expenditure]));
+        const x = index => rows.length === 1 ? (left + right) / 2 : left + index * (right - left) / (rows.length - 1);
+        const y = value => bottom - (Number(value || 0) / peak) * (bottom - top);
+        const path = key => rows.map(([, value], index) => `${index ? "L" : "M"}${x(index).toFixed(1)},${y(value[key]).toFixed(1)}`).join(" ");
+        const area = key => `${path(key)} L${x(rows.length - 1).toFixed(1)},${bottom} L${x(0).toFixed(1)},${bottom} Z`;
+        const tick = value => new Intl.NumberFormat("en-GB", { style: "currency", currency, currencyDisplay: "code", notation: "compact", maximumFractionDigits: 1 }).format(value);
+        const grid = [0, .5, 1].map(fraction => { const val = peak * fraction, yy = y(val); return `<line class="gridline" x1="${left}" x2="${right}" y1="${yy}" y2="${yy}"/><text x="${left - 7}" y="${yy + 3}" text-anchor="end">${escape(tick(val))}</text>`; }).join("");
+        const xLabels = rows.map(([month], index) => `<text x="${x(index)}" y="190" text-anchor="middle">${escape(new Date(`${month}-01T12:00:00`).toLocaleDateString("en-GB", { month: "short", year: rows.length > 6 ? "2-digit" : undefined }))}</text>`).join("");
+        const dots = rows.map(([, value], index) => `<circle class="income-dot" cx="${x(index)}" cy="${y(value.income)}" r="3"><title>Income ${escape(money(value.income, currency))}</title></circle><circle class="expense-dot" cx="${x(index)}" cy="${y(value.expenditure)}" r="3"><title>Expenses ${escape(money(value.expenditure, currency))}</title></circle>`).join("");
+        return `<div class="fm-dashboard-trend-wrap"><svg class="fm-dashboard-trend" width="${width}" viewBox="0 0 ${width} 205" role="img" aria-label="${escape(currency)} income and expenses by month">${grid}<path class="income-area" d="${area("income")}"/><path class="expense-area" d="${area("expenditure")}"/><path class="income-line" d="${path("income")}"/><path class="expense-line" d="${path("expenditure")}"/>${dots}${xLabels}</svg></div>`;
+    }
+    function renderDashboardDonut(rows, currency) {
+        const income = [...rows.entries()].map(([code, value]) => ({ code, amount: value.income })).filter(item => item.amount > 0).sort((a, b) => b.amount - a.amount);
+        const total = income.reduce((sum, item) => sum + item.amount, 0);
+        if (!total) return `<p class="fm-dashboard-instruction">No classified income is recorded for this period.</p>`;
+        const palette = ["#006B54", "#62C596", "#F46A25", "#FFC247", "#40BDE0", "#9672E8", "#78A9A1", "#B8A88C", "#64748B"];
+        const circumference = 2 * Math.PI * 42;
+        let consumed = 0;
+        const arcs = income.map((item, index) => {
+            const length = item.amount / total * circumference;
+            const circle = `<circle cx="58" cy="58" r="42" stroke="${palette[index % palette.length]}" stroke-dasharray="${length} ${circumference - length}" stroke-dashoffset="-${consumed}" transform="rotate(-90 58 58)"><title>${escape(item.code)} ${Math.round(item.amount / total * 100)}%</title></circle>`;
+            consumed += length;
+            return circle;
+        }).join("");
+        const labels = { EDU: "Global Education", CAR: "Global Careers", BUS: "Business Services", TRV: "Travel & Tourism", GLD: "Gold Services", AUT: "LORDBLESS AUTOS", DIG: "Digital Products", ADM: "General Administration", Unclassified: "Unclassified" };
+        const legend = income.map((item, index) => `<div><i style="background:${palette[index % palette.length]}"></i><span>${escape(labels[item.code] || item.code)}</span><strong>${Math.round(item.amount / total * 100)}%</strong></div>`).join("");
+        return `<div class="fm-dashboard-donut-wrap"><svg class="fm-dashboard-donut" viewBox="0 0 116 116" role="img" aria-label="Income by division in ${escape(currency)}">${arcs}<text class="fm-dashboard-donut-center" x="58" y="55">${escape(currency)}</text><text class="fm-dashboard-donut-sub" x="58" y="69">${escape(new Intl.NumberFormat("en-GB", { notation: "compact", maximumFractionDigits: 1 }).format(total))} income</text></svg><div class="fm-dashboard-division-legend">${legend}</div></div>`;
+    }
+    function allPaymentRequests() {
+        const assessments = (window.LORDBLESS_ASSESSMENT_FINANCE_REQUESTS || []).map(item => ({
+            ...item,
+            total: item.total ?? item.total_amount ?? item.amount,
+            amountPaid: item.amount_received ?? item.amountPaid ?? item.amount_paid ?? 0,
+            dueDate: item.due_date || item.dueDate || "",
+            description: item.description || (item.databaseAssessment || item.requestType === "initial_assessment_consultation" ? "Initial Assessment & 30-Minute Consultation" : item.purpose) || "Service request",
+            clientPaymentSubmittedAt: item.client_payment_submitted_at || item.clientPaymentSubmittedAt || ""
+        }));
+        const bridgeRequests = Array.isArray(window.LORDBLESS_PAYMENT_REQUESTS)
+            ? window.LORDBLESS_PAYMENT_REQUESTS
+            : (window.LORDBLESS_PAYMENT_BRIDGE?.load?.()?.paymentRequests || []);
+        const assessmentClients = new Set(assessments.flatMap(item => [item.clientId, item.clientUuid, item.clientCode, item.client_id, item.client_code]).filter(Boolean).map(String));
+        const assessmentReferences = new Set(assessments.map(item => String(item.reference || "")).filter(Boolean));
+        const regularRequests = bridgeRequests.filter(item => {
+            if (item?.databaseAssessment) return false;
+            const assessmentLike = item?.purpose === "initial_assessment_consultation" || item?.requestType === "initial_assessment_consultation" || /initial assessment.*consultation/i.test(String(item?.description || ""));
+            const keys = [item?.clientId, item?.client_id, item?.clientUuid, item?.client_code].filter(Boolean).map(String);
+            const reference = String(item?.reference || item?.invoiceNumber || "");
+            return !(assessmentLike && (assessmentReferences.has(reference) || keys.some(key => assessmentClients.has(key))));
+        });
+        const byId = new Map();
+        regularRequests.forEach(item => byId.set(String(item.id || item.reference || item.invoiceNumber), item));
+        state.centralRequests.forEach(item => byId.set(String(item.id || item.reference), item));
+        return [...byId.values(), ...assessments];
+    }
+    function requestAmounts(item) {
+        const requested = Number(item.total_amount ?? item.total ?? item.amount ?? 0) || 0;
+        const paid = Number(item.amountPaid ?? item.amount_paid ?? item.amount_received ?? 0) || 0;
+        return { requested, paid, outstanding: Math.max(0, requested - paid) };
+    }
+    function openPaymentRequests() {
+        const closed = new Set(["paid", "cancelled", "completed", "verified", "voided"]);
+        return allPaymentRequests().map(item => ({ ...item, ...requestAmounts(item) }))
+            .filter(item => !closed.has(String(item.status || item.verificationStatus || item.verification_status || "").toLowerCase().replace(/[\s-]+/g, "_")) && item.outstanding > 0);
+    }
+    function financeActivity() {
+        const open = openPaymentRequests();
+        const today = dateString(new Date());
+        const awaiting = new Set();
+        (state.centralSubmissions || []).filter(item => ["submitted", "awaiting_verification", "pending"].includes(String(item.status || item.verificationStatus || item.verification_status || "").toLowerCase().replace(/[\s-]+/g, "_")))
+            .forEach(item => awaiting.add(String(item.paymentRequestId || item.payment_request_id || item.request_id || item.id || item.paymentId || item.reference)));
+        (window.LORDBLESS_ASSESSMENT_FINANCE_REQUESTS || []).filter(item => {
+            const submitted = item.client_payment_submitted_at || item.clientPaymentSubmittedAt;
+            const status = String(item.verification_status || item.verificationStatus || "").toLowerCase();
+            return submitted && status !== "verified";
+        }).forEach(item => awaiting.add(String(item.id || item.reference)));
+        const verified = [...state.centralPayments, ...state.payments]
+            .filter(item => String(item.verificationStatus || item.verification_status || item.status || "").toLowerCase() === "verified" || String(item.status || "").toLowerCase() === "paid")
+            .filter(item => {
+                const date = String(item.verifiedAt || item.verified_at || item.paymentDate || item.payment_date || "").slice(0, 10);
+                if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+                const age = (Date.parse(`${today}T12:00:00`) - Date.parse(`${date}T12:00:00`)) / 86400000;
+                return age >= 0 && age <= 7;
+            });
+        return { awaiting: awaiting.size, open: open.length, overdue: open.filter(item => item.dueDate && item.dueDate < today).length, recentlyVerified: verified.length };
+    }
+    function completeMonthRows(flowByMonth) {
+        const actualMonths = [...flowByMonth.keys()].filter(month => /^\d{4}-\d{2}$/.test(month)).sort();
+        const startMonth = state.from ? state.from.slice(0, 7) : actualMonths[0];
+        const endMonth = state.to ? state.to.slice(0, 7) : actualMonths[actualMonths.length - 1];
+        if (!startMonth || !endMonth || startMonth > endMonth) return [];
+        const rows = [];
+        const [startYear, startNumber] = startMonth.split("-").map(Number);
+        const [endYear, endNumber] = endMonth.split("-").map(Number);
+        for (let cursor = new Date(startYear, startNumber - 1, 1), end = new Date(endYear, endNumber - 1, 1); cursor <= end; cursor.setMonth(cursor.getMonth() + 1)) {
+            const month = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}`;
+            rows.push([month, flowByMonth.get(month) || { income: 0, expenditure: 0 }]);
+        }
+        return rows;
+    }
+    function formatFinanceDate(value) {
+        const raw = String(value || "").slice(0, 10);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return "—";
+        return new Date(`${raw}T12:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+    }
+    function financeLabel(value) {
+        const raw = String(value || "").trim();
+        const key = raw.toLowerCase().replace(/[\s&-]+/g, "_");
+        const labels = {
+            initial_assessment_consultation: "Initial Assessment & Consultation",
+            verified: "Verified", awaiting_verification: "Awaiting verification",
+            not_verified: "Not verified", partially_paid: "Partially paid",
+            under_review: "Under review", payment_rejected: "Payment rejected",
+            requested: "Requested", paid: "Paid", cancelled: "Cancelled", completed: "Completed"
+        };
+        return labels[key] || raw.replaceAll("_", " ").replace(/\b\w/g, character => character.toUpperCase()) || "—";
+    }
+    function openDashboardReceipt(receipt) {
+        if (!receipt || !window.LORDBLESS_RECEIPT_GENERATOR?.preview) return;
+        const overlay = document.createElement("div");
+        overlay.className = "lbc-dashboard-receipt-overlay";
+        overlay.innerHTML = `<section class="lbc-dashboard-receipt-dialog" role="dialog" aria-modal="true" aria-label="Official payment receipt"><button type="button" class="button button-secondary" data-close-dashboard-receipt>Close receipt</button><div data-dashboard-receipt-content></div></section>`;
+        document.body.append(overlay);
+        window.LORDBLESS_RECEIPT_GENERATOR.preview(overlay.querySelector("[data-dashboard-receipt-content]"), receipt);
+        overlay.querySelector("[data-close-dashboard-receipt]").addEventListener("click", () => overlay.remove());
+        overlay.addEventListener("click", event => { if (event.target === overlay) overlay.remove(); });
+    }
+    function renderDashboard(flowRows, divisionPerformance) {
+        const requests = openPaymentRequests();
+        const outstandingByCurrency = Object.fromEntries(CURRENCIES.map(currency => [currency, 0]));
+        requests.forEach(item => {
+            const currency = String(item.currency || "").toUpperCase();
+            if (!Object.prototype.hasOwnProperty.call(outstandingByCurrency, currency)) return;
+            if (state.division !== "all" && divisionOf(item) !== state.division) return;
+            outstandingByCurrency[currency] += item.outstanding;
+        });
+        const currencyAmounts = selector => state.currency === "all"
+            ? `<span class="fm-dashboard-multi">${CURRENCIES.map(currency => `<small>${escape(money(selector(currency), currency))}</small>`).join("")}</span>`
+            : escape(money(selector(state.currency), state.currency));
+        const metrics = [
+            { icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v4c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 9v4c0 1.7 3.6 3 8 3M20 9v4M4 13v4c0 1.7 3.6 3 8 3"/></svg>', label: "Total Income", value: currency => totals(currency).income, note: "Verified income" },
+            { icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 7 8-4 8 4-8 4-8-4ZM4 12l8 4 8-4M4 17l8 4 8-4"/></svg>', label: "Total Expenses", value: currency => totals(currency).expenditure, note: "Recorded outflows" },
+            { icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-7M22 19V3"/></svg>', label: "Net Operating Cash Flow", value: currency => totals(currency).balance, note: "Income less outflows" },
+            { icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 9h18M16 14h2M7 6V4h11"/></svg>', label: "Outstanding Payments", value: currency => outstandingByCurrency[currency] || 0, note: "Open request balances" }
+        ];
+        const metricCards = metrics.map(metric => `<article class="fm-dashboard-metric"><span class="fm-dashboard-metric-icon" aria-hidden="true">${metric.icon}</span><span>${metric.label}</span><strong>${currencyAmounts(metric.value)}</strong><small>${metric.note}${metric.label === "Outstanding Payments" ? " · current" : " · selected period"}</small></article>`).join("");
+        const divisionNames = { all: "All divisions", EDU: "Global Education", CAR: "Global Careers", BUS: "Business Services & China Desk", TRV: "Travel & Tourism", GLD: "Gold Services", AUT: "LORDBLESS AUTOS", DIG: "Digital Products & Resources", ADM: "General Administration", Unclassified: "Unclassified" };
+        const trend = state.currency === "all" ? `<p class="fm-dashboard-instruction">Choose one currency to compare the trend without converting amounts.</p>` : renderDashboardTrend(flowRows, state.currency);
+        const donut = state.currency === "all" ? `<p class="fm-dashboard-instruction">Choose one currency to view division shares without combining amounts.</p>` : renderDashboardDonut(divisionPerformance, state.currency);
+        const recent = transactionRecords().slice(0, 5);
+        const recentRows = recent.map(item => {
+            const statusClass = String(item.status || "").toLowerCase().replace(/[^a-z]+/g, "-");
+            return `<tr><td>${escape(formatFinanceDate(item.date))}</td><td>${escape(item.reference || "—")}</td><td>${escape(financeLabel(item.description))}</td><td>${escape(divisionNames[divisionOf(item.record)] || divisionOf(item.record))}</td><td>${escape(financeLabel(item.type))}</td><td>${escape(money(item.amount, item.currency))}</td><td><span class="fm-dashboard-status-badge is-${escape(statusClass)}">${escape(financeLabel(item.status))}</span></td></tr>`;
+        }).join("") || `<tr><td colspan="7">No saved transactions in this period.</td></tr>`;
+        const activity = financeActivity();
+        const activityPanel = `<section class="fm-panel fm-dashboard-activity-panel"><div class="fm-toolbar"><h3>Payment Activity</h3><button type="button" class="button button-secondary" data-finance-view="payments">View Payments</button></div><div class="fm-dashboard-activity"><article><span>Awaiting verification</span><strong>${activity.awaiting}</strong></article><article><span>Outstanding requests</span><strong>${activity.open}</strong></article><article><span>Overdue requests</span><strong>${activity.overdue}</strong></article><article><span>Recently verified</span><strong>${activity.recentlyVerified}</strong><small>Last 7 days</small></article></div></section>`;
+        const activeAccounts = state.accountSupport ? state.accounts.filter(item => item.status === "active" && (state.currency === "all" || item.currency === state.currency)) : [];
+        const accountInformation = activeAccounts.length ? activeAccounts.slice(0, 4).map(account => `<div class="fm-dashboard-account"><strong>${escape(account.name)}</strong><span>${escape(account.currency)} · ${escape(String(account.account_type || "account").replaceAll("_", " "))}${account.provider ? ` · ${escape(account.provider)}` : ""}${account.alias ? ` · ${escape(account.alias)}` : ""}</span></div>`).join("") : `<p class="fm-dashboard-instruction">${state.accountSupport ? "No active receiving account is configured for the selected currency." : "Receiving account information is unavailable."}</p>`;
+        const actionButtons = canManage() ? `<button type="button" class="button button-primary" data-add-entry="income">＋ Record Income</button><button type="button" class="button button-outline" data-add-entry="expense">＋ Add Expense</button><button type="button" class="button button-outline" data-request-payment>＋ Request Payment</button>` : `<p class="fm-dashboard-instruction">Finance request permission is required for these actions.</p>`;
+        return `<div class="fm-dashboard"><div class="fm-dashboard-main"><section class="fm-dashboard-metrics" aria-label="Financial summary">${metricCards}</section><div class="fm-dashboard-charts"><section class="fm-dashboard-chart"><h3>Income and Expenses Trend (${escape(state.currency === "all" ? "separate currencies" : state.currency)})</h3>${trend}<p class="fm-dashboard-legend"><span>Income</span><span>Expenses</span></p></section><section class="fm-dashboard-chart"><h3>Income by Division (${escape(state.currency === "all" ? "separate currencies" : state.currency)})</h3>${donut}</section></div><section class="fm-panel fm-dashboard-transactions"><div class="fm-toolbar"><h3>Recent Transactions</h3><button type="button" class="button button-secondary" data-finance-view="transactions">View All →</button></div><div class="fm-scroll"><table class="fm-table"><thead><tr><th>Date</th><th>Reference</th><th>Description</th><th>Division</th><th>Type</th><th>Amount</th><th>Status</th></tr></thead><tbody>${recentRows}</tbody></table></div></section></div><aside class="fm-dashboard-ops" aria-label="Finance quick actions and operational information"><section class="fm-panel"><h3>Quick Actions</h3><div class="fm-dashboard-quick-actions">${actionButtons}</div></section><section class="fm-panel"><div class="fm-toolbar"><h3>Transfer Information</h3>${canManage() ? `<button type="button" class="button button-secondary" data-finance-view="accounts">Manage</button>` : ""}</div>${accountInformation}</section>${activityPanel}</aside></div>`;
+    }
     function labelFor(category, categories) {
         return categories.find(item => item[0] === category)?.[1] || String(category || "Other").replaceAll("_", " ");
     }
@@ -264,7 +518,7 @@
         return (!state.from || day >= state.from) && (!state.to || day <= state.to);
     }
     function divisionOf(row) {
-        const code = String(row?.division_code || "").toUpperCase();
+        const code = String(row?.division_code || row?.divisionCode || "").toUpperCase();
         if (["EDU", "CAR", "BUS", "TRV", "GLD", "AUT", "DIG", "ADM"].includes(code)) return code;
         const service = String(row?.service || row?.purpose || "").toLowerCase();
         if (/education|study|university/.test(service)) return "EDU";
@@ -288,7 +542,7 @@
             && (state.currency === "all" || item.currency === state.currency)
             && (state.division === "all" || item.division_code === state.division));
     }
-    async function loadRecords() {
+    async function loadRecordsFromDatabase() {
         state.error = "";
         state.loading = true;
         draw();
@@ -339,17 +593,19 @@
                 if (!accountResult.error) {
                     state.accounts = accountResult.data || [];
                     state.accountSupport = true;
-                    const movementResult = await lordblessSupabase.from("finance_account_transactions")
-                        .select("id,account_id,flow,amount,currency,transaction_date,transaction_class,description,reference,source_type,source_id,is_voided,void_reason,movement_role,division_code,category,created_at")
-                        .order("transaction_date", { ascending: false });
+                    const [movementResult, reconciliationResult, correctionResult] = await Promise.all([
+                        lordblessSupabase.from("finance_account_transactions")
+                            .select("id,account_id,flow,amount,currency,transaction_date,transaction_class,description,reference,source_type,source_id,is_voided,void_reason,movement_role,division_code,category,created_at")
+                            .order("transaction_date", { ascending: false }),
+                        lordblessSupabase.from("finance_reconciliations")
+                            .select("id,account_id,reconciliation_date,recorded_balance,confirmed_business_balance,difference,status,notes,created_at")
+                            .order("reconciliation_date", { ascending: false }),
+                        lordblessSupabase.from("finance_verified_payment_corrections")
+                            .select("id,source_type,source_payment_id,before_record,after_record,reason,changed_at")
+                            .order("changed_at", { ascending: false }).limit(100)
+                    ]);
                     state.accountTransactions = movementResult.error ? [] : movementResult.data || [];
-                    const reconciliationResult = await lordblessSupabase.from("finance_reconciliations")
-                        .select("id,account_id,reconciliation_date,recorded_balance,confirmed_business_balance,difference,status,notes,created_at")
-                        .order("reconciliation_date", { ascending: false });
                     state.reconciliations = reconciliationResult.error ? [] : reconciliationResult.data || [];
-                    const correctionResult = await lordblessSupabase.from("finance_verified_payment_corrections")
-                        .select("id,source_type,source_payment_id,before_record,after_record,reason,changed_at")
-                        .order("changed_at", { ascending: false }).limit(100);
                     state.correctionSupport = !correctionResult.error;
                     state.corrections = correctionResult.data || [];
                     if (movementResult.error || reconciliationResult.error) {
@@ -375,6 +631,20 @@
         } finally {
             state.loading = false;
             draw();
+        }
+    }
+    async function loadRecords(force = false) {
+        if (recordsLoadPromise) return recordsLoadPromise;
+        if (!force && recordsLoadedAt && Date.now() - recordsLoadedAt < 15000) {
+            draw();
+            return;
+        }
+        recordsLoadPromise = loadRecordsFromDatabase();
+        try {
+            await recordsLoadPromise;
+            if (!state.error) recordsLoadedAt = Date.now();
+        } finally {
+            recordsLoadPromise = null;
         }
     }
     function totals(currency) {
@@ -438,7 +708,7 @@
             else if (["third_party", "owner_contribution", "owner_withdrawal", "correction"].includes(entry.transaction_class)) return;
             else addFlow(entry.entry_date, divisionOf(entry), entry.currency, entry.entry_type === "income" ? "income" : "expenditure", value);
         });
-        const flowRows = [...flowByMonth.entries()].sort(([a], [b]) => a.localeCompare(b)).slice(-12);
+        const flowRows = completeMonthRows(flowByMonth);
         const flowPeak = Math.max(1, ...flowRows.flatMap(([, value]) => [value.income, value.expenditure]));
         const cashFlowPanel = `<section class="fm-panel"><h3>Income and expenditure trend</h3><p class="section-description">Monthly operating totals; currencies are never combined.</p>${state.currency === "all" ? `<p>Select one currency to view its trend.</p>` : `<div class="fm-flow-chart" role="img" aria-label="Monthly ${escape(state.currency)} income and expenditure bar comparison">${flowRows.map(([month, value]) => `<div class="fm-flow-month"><span>${escape(new Date(`${month}-01T12:00:00`).toLocaleDateString("en-GB", { month: "short", year: "2-digit" }))}</span><div class="fm-flow-bars"><i class="income" style="height:${Math.max(value.income ? 3 : 0, value.income / flowPeak * 100)}%" title="Income ${money(value.income, state.currency)}"></i><i class="expense" style="height:${Math.max(value.expenditure ? 3 : 0, value.expenditure / flowPeak * 100)}%" title="Expenditure ${money(value.expenditure, state.currency)}"></i></div></div>`).join("") || `<p>No activity in this period.</p>`}</div><p class="fm-flow-legend"><span>Income</span><span>Expenditure</span></p>`}</section>`;
         const divisionPeak = Math.max(1, ...[...divisionPerformance.values()].flatMap(item => [item.income, item.expenditure]));
@@ -466,8 +736,8 @@
                     : "";
         const periods = [["today", "Today"], ["week", "This week"], ["month", "This month"], ["previous_month", "Previous month"], ["quarter", "This quarter"], ["year", "This year"], ["custom", "Custom range"], ["all", "All time"]];
         const divisions = [["all", "All divisions"], ["EDU", "Global Education"], ["CAR", "Global Careers"], ["BUS", "Business Services & China Desk"], ["TRV", "Travel & Tourism"], ["GLD", "Gold Services"], ["AUT", "LORDBLESS AUTOS"], ["DIG", "Digital Products & Resources"], ["ADM", "General Administration"], ["Unclassified", "Unclassified"]];
-        const pageTitle = state.view === "accounts" ? "Financial Accounts" : state.view === "transactions" ? "Transactions" : state.view === "overview" ? "Finance Overview" : "Financial Reports";
-        const filters = `<div class="fm-panel fm-filters"><label>Report period<select id="fm-period">${periods.map(([value, name]) => `<option value="${value}">${name}</option>`).join("")}</select></label><label>From<input type="date" id="fm-from" value="${escape(state.from)}"></label><label>To<input type="date" id="fm-to" value="${escape(state.to)}"></label><label>Currency<select id="fm-currency"><option value="all">All currencies separately</option>${CURRENCIES.map(currency => `<option value="${currency}">${currency}</option>`).join("")}</select></label><label>Division<select id="fm-division">${divisions.map(([value, name]) => `<option value="${value}">${escape(name)}</option>`).join("")}</select></label><button type="button" class="button button-secondary" data-refresh>Refresh saved data</button></div>`;
+        const pageTitle = state.view === "accounts" ? "Financial Accounts" : state.view === "transactions" ? "Transactions" : state.view === "overview" ? "Finance Dashboard" : "Financial Reports";
+        const filters = `<div class="fm-panel fm-filters ${state.view === "overview" ? "fm-dashboard-filters" : ""}"><label>Report period<select id="fm-period">${periods.map(([value, name]) => `<option value="${value}">${name}</option>`).join("")}</select></label><label>From<input type="date" id="fm-from" value="${escape(state.from)}"></label><label>To<input type="date" id="fm-to" value="${escape(state.to)}"></label><label>Currency<select id="fm-currency"><option value="all">All currencies separately</option>${CURRENCIES.map(currency => `<option value="${currency}">${currency}</option>`).join("")}</select></label><label>Division<select id="fm-division">${divisions.map(([value, name]) => `<option value="${value}">${escape(name)}</option>`).join("")}</select></label>${state.view === "overview" ? "" : `<button type="button" class="button button-secondary" data-refresh>Refresh saved data</button>`}</div>`;
         const transactionTable = `<div class="fm-scroll"><table class="fm-table"><thead><tr><th>Date</th><th>Type</th><th>Category / Client</th><th>Description / Service</th><th>Reference</th><th>Currency</th><th>Amount</th><th>Record</th></tr></thead><tbody>${reportRows}</tbody></table></div>`;
         const transactionPanel = renderTransactionDirectory();
         const pendingVerificationCount = state.centralSubmissions.filter(item => item.status === "submitted").length + (window.LORDBLESS_ASSESSMENT_FINANCE_REQUESTS || []).filter(item => item.status !== "paid" && item.verificationStatus === "pending").length;
@@ -478,8 +748,8 @@
         const reportOptions = [["performance", "Financial performance"], ["division", "Division contribution"], ["cash_flow", "Cash flow"], ["account_statement", "Account statements"], ["outstanding", "Outstanding payments"], ["expenditure", "Expenditure"], ["adjustments", "Financial adjustments"], ["reconciliation", "Reconciliation"]];
         const reportPicker = state.view === "reports" ? `<section class="fm-panel fm-report-select"><label for="fm-report-type">Report</label><select id="fm-report-type">${reportOptions.map(([value, label]) => `<option value="${value}">${label}</option>`).join("")}</select><span>Choose a report to view its filtered details.</span></section>` : "";
         const selectedReport = state.reportType === "performance" ? `${summary}${breakdown}` : state.reportType === "division" ? divisionPanel : state.reportType === "cash_flow" ? cashFlowPanel : renderReportingCoverage(state.reportType);
-        const reportContent = state.view === "accounts" ? (accountPanel || `<p class="fm-status" role="status">Financial account tables are not available yet. Apply the reviewed finance migrations after production preflight.</p>`) : state.view === "transactions" ? transactionPanel : state.view === "overview" ? overviewContent : `${reportPicker}${selectedReport}`;
-        state.container.innerHTML = `<div class="lbc-finance-management" data-finance-workspace-view="${escape(state.view)}"><div class="fm-toolbar"><div><p class="section-eyebrow">FINANCE</p><h2>${pageTitle}</h2><p class="section-description">${state.view === "accounts" ? "Recorded business balances and account operations. These are not bank-confirmed balances." : "Verified source payments and saved financial entries. Currency totals remain separate."}</p></div><div class="fm-actions">${state.view !== "accounts" ? `<button type="button" class="button button-secondary" data-export="csv">Export CSV</button><button type="button" class="button button-secondary" data-export="print">Print / Save PDF</button>` : ""}${canManage() && state.view !== "accounts" ? `<button type="button" class="button button-primary" data-add-entry="income">+ Record Income</button><button type="button" class="button button-primary" data-add-entry="expense">+ Add Expense</button>` : ""}</div></div>${status}${state.view === "accounts" ? "" : filters}<div class="fm-report-title"><h1>LORDBLESS CONSULTANCY Financial Report</h1><p>${escape(state.from || "All dates")} to ${escape(state.to || "Present")} · ${escape(state.currency === "all" ? "EUR / USD / GHS / CNY shown separately" : state.currency)} · ${escape(state.division === "all" ? "All divisions" : state.division)}</p></div>${reportContent}<div id="fm-entry-form"></div></div>`;
+        const reportContent = state.view === "accounts" ? (accountPanel || `<p class="fm-status" role="status">Financial account tables are not available yet. Apply the reviewed finance migrations after production preflight.</p>`) : state.view === "transactions" ? transactionPanel : state.view === "overview" ? renderDashboard(flowRows, divisionPerformance) : `${reportPicker}${selectedReport}`;
+        state.container.innerHTML = `<div class="lbc-finance-management" data-finance-workspace-view="${escape(state.view)}"><div class="fm-toolbar"><div><p class="section-eyebrow">FINANCE</p><h2>${pageTitle}</h2><p class="section-description">${state.view === "accounts" ? "Recorded business balances and account operations. These are not bank-confirmed balances." : state.view === "overview" ? "Financial overview, transactions and payment management" : "Verified source payments and saved financial entries. Currency totals remain separate."}</p></div><div class="fm-actions">${state.view !== "accounts" ? `<button type="button" class="button button-secondary" data-export="csv">Export CSV</button><button type="button" class="button button-secondary" data-export="print">Print / Save PDF</button>${state.view === "overview" ? `<button type="button" class="button button-secondary" data-refresh>Refresh saved data</button>` : ""}` : ""}${canManage() && state.view !== "accounts" ? `<button type="button" class="button button-primary" data-add-entry="income">+ Record Income</button><button type="button" class="button button-primary" data-add-entry="expense">+ Add Expense</button>` : ""}</div></div>${status}${state.view === "accounts" ? "" : filters}<div class="fm-report-title"><h1>LORDBLESS CONSULTANCY Financial Report</h1><p>${escape(state.from || "All dates")} to ${escape(state.to || "Present")} · ${escape(state.currency === "all" ? "EUR / USD / GHS / CNY shown separately" : state.currency)} · ${escape(state.division === "all" ? "All divisions" : state.division)}</p></div>${reportContent}<div id="fm-entry-form"></div></div>`;
         const period = state.container.querySelector("#fm-period"); if (period) period.value = state.period;
         state.container.querySelectorAll("#fm-from, #fm-to").forEach(input => { const label = input.closest("label"); if (label) label.hidden = state.period !== "custom"; });
         const currency = state.container.querySelector("#fm-currency"); if (currency) currency.value = state.currency;
@@ -544,20 +814,17 @@
     function renderReportingCoverage(reportType = state.reportType) {
         const statementAccount = state.accounts.find(item => item.id === state.selectedAccountId) || state.accounts.find(item => item.status === "active") || state.accounts[0];
         if (statementAccount) state.selectedAccountId = statementAccount.id;
-        const assessmentRequests = (window.LORDBLESS_ASSESSMENT_FINANCE_REQUESTS || []).filter(item => item.verificationStatus !== "verified" && String(item.status || "").toLowerCase() !== "paid").map(item => ({ ...item, reference: item.reference || item.id, clientName: item.clientName || item.client_name, description: item.description || "Initial Assessment & 30-Minute Consultation", amount: item.amount, amountPaid: item.amount_received ?? item.amountPaid ?? 0, dueDate: item.due_date || item.dueDate || null, createdAt: item.createdAt || item.created_at, status: item.status || item.verificationStatus || "pending" }));
-        const outstanding = [...state.centralRequests, ...assessmentRequests].filter(item => !["paid", "cancelled", "completed", "verified"].includes(String(item.status || item.verificationStatus || "").toLowerCase()))
+        const outstanding = openPaymentRequests()
             .filter(item => state.currency === "all" || item.currency === state.currency)
             .filter(item => state.division === "all" || divisionOf(item) === state.division);
-        const partialCount = outstanding.filter(item => Number(item.amountPaid ?? item.amount_paid ?? 0) > 0).length;
+        const partialCount = outstanding.filter(item => item.paid > 0).length;
         const overdueCount = outstanding.filter(item => item.dueDate && item.dueDate < dateString(new Date())).length;
         const noDueDateCount = outstanding.filter(item => !item.dueDate).length;
         const outstandingRows = outstanding.map(item => {
-            const requested = Number(item.total ?? item.amount ?? item.total_amount ?? 0);
-            const outstandingAmount = Math.max(0, requested - Number(item.amountPaid ?? item.amount_paid ?? 0));
             const dueDate = item.dueDate || item.due_date;
-            const rawStatus = String(item.status || item.verificationStatus || "Requested");
-            const status = Number(item.amountPaid ?? item.amount_paid ?? 0) > 0 ? "Partially paid" : ["not_verified", "pending", "awaiting_verification"].includes(rawStatus.toLowerCase()) ? "Awaiting verification" : rawStatus.replaceAll("_", " ");
-            return `<tr><td>${escape(item.reference || item.id || "—")}</td><td>${escape(item.clientName || item.client_name || "Client")}</td><td>${escape(item.description || item.purpose || "Service request")}</td><td>${escape(status)}</td><td>${dueDate ? escape(dueDate) : "No due date"}</td><td>${escape(item.currency || "—")}</td><td>${money(outstandingAmount, item.currency || "GHS")}</td></tr>`;
+            const rawStatus = item.verificationStatus || item.verification_status || item.status || "Requested";
+            const status = item.paid > 0 ? "Partially paid" : financeLabel(rawStatus);
+            return `<tr><td>${escape(item.reference || item.id || "—")}</td><td>${escape(item.clientName || item.client_name || "Client")}</td><td>${escape(item.description || item.purpose || "Service request")}</td><td>${escape(status)}</td><td>${dueDate ? escape(formatFinanceDate(dueDate)) : "No due date"}</td><td>${escape(item.currency || "—")}</td><td>${money(item.outstanding, item.currency || "GHS")}</td></tr>`;
         }).join("") || `<tr><td colspan="7">No outstanding service payment requests.</td></tr>`;
         const adjustmentRows = getVisibleEntries().map(item => `<tr><td>${escape(item.entry_date)}</td><td>${escape(item.transaction_class || item.entry_type)}</td><td>${escape(item.description)}</td><td>${escape(item.payment_reference || "—")}</td><td>${escape(item.currency)}</td><td>${money(entryTotal(item), item.currency)}</td></tr>`).join("") || `<tr><td colspan="6">No adjustments or expenditure recorded in this period.</td></tr>`;
         const expenseRows = getVisibleEntries().filter(item => item.entry_type === "expense" || item.transaction_class === "refund").map(item => `<tr><td>${escape(item.entry_date)}</td><td>${escape(item.transaction_class || item.entry_type)}</td><td>${escape(item.description)}</td><td>${escape(item.payment_reference || "—")}</td><td>${escape(item.currency)}</td><td>${money(entryTotal(item), item.currency)}</td></tr>`).join("") || `<tr><td colspan="6">No expenditure recorded in this period.</td></tr>`;
@@ -647,7 +914,7 @@
             if (result.error) throw result.error;
             state.busy = false;
             state.success = id ? "Financial record updated." : "Financial record saved.";
-            await loadRecords();
+            await loadRecords(true);
         } catch (error) {
             state.busy = false;
             state.error = `The financial record was not saved: ${error?.message || "Connection error"}`;
@@ -672,13 +939,11 @@
             });
         } else if (state.view === "reports" && state.reportType === "outstanding") {
             lines[0] = ["Request", "Client", "Service", "Status", "Due date", "Currency", "Amount requested", "Amount paid", "Outstanding"];
-            const requests = [...state.centralRequests, ...(window.LORDBLESS_ASSESSMENT_FINANCE_REQUESTS || []).map(item => ({ ...item, amountPaid: item.amount_received ?? item.amountPaid ?? 0, dueDate: item.due_date || item.dueDate }))].filter(item => !["paid", "cancelled", "completed", "verified"].includes(String(item.status || item.verificationStatus || "").toLowerCase()))
+            const requests = openPaymentRequests()
                 .filter(item => state.currency === "all" || item.currency === state.currency)
                 .filter(item => state.division === "all" || divisionOf(item) === state.division);
             requests.forEach(item => {
-                const requested = Number(item.total ?? item.amount ?? item.total_amount ?? 0);
-                const paid = Number(item.amountPaid ?? item.amount_paid ?? 0);
-                lines.push([item.reference || item.id || "", item.clientName || item.client_name || "Client", item.description || item.purpose || "Service request", item.status || item.verificationStatus || "requested", item.dueDate || "No due date", item.currency || "", requested, paid, Math.max(0, requested - paid)]);
+                lines.push([item.reference || item.id || "", item.clientName || item.client_name || "Client", item.description || item.purpose || "Service request", financeLabel(item.status || item.verificationStatus || "requested"), item.dueDate || "No due date", item.currency || "", item.requested, item.paid, item.outstanding]);
             });
         } else if (state.view === "reports" && state.reportType === "reconciliation") {
             lines[0] = ["Date", "Account", "Recorded balance", "Confirmed balance", "Difference", "Currency", "Status", "Notes"];
@@ -750,9 +1015,9 @@
         const link = document.createElement("a"); link.href = url; link.download = `lordbless-account-statement-${account.currency}-${from}-${to}.csv`; link.click(); URL.revokeObjectURL(url);
     }
     function bindEvents() {
-        state.container.querySelector("[data-refresh]")?.addEventListener("click", () => void loadRecords());
-        state.container.querySelector("[data-add-entry='income']")?.addEventListener("click", () => openForm("income"));
-        state.container.querySelector("[data-add-entry='expense']")?.addEventListener("click", () => openForm("expense"));
+        state.container.querySelector("[data-refresh]")?.addEventListener("click", () => void loadRecords(true));
+        state.container.querySelectorAll("[data-add-entry='income']").forEach(button => button.addEventListener("click", () => openForm("income")));
+        state.container.querySelectorAll("[data-add-entry='expense']").forEach(button => button.addEventListener("click", () => openForm("expense")));
         state.container.querySelectorAll("[data-edit-entry]").forEach(button => button.addEventListener("click", () => {
             const entry = state.entries.find(item => String(item.id) === button.dataset.editEntry);
             if (entry) openForm(entry.entry_type, entry);
@@ -776,7 +1041,22 @@
         state.container.querySelector("#fm-currency")?.addEventListener("change", event => { state.currency = event.target.value; draw(); });
         state.container.querySelector("#fm-division")?.addEventListener("change", event => { state.division = event.target.value; draw(); });
         state.container.querySelector("#fm-report-type")?.addEventListener("change", event => { state.reportType = event.target.value; draw(); });
-        state.container.querySelector("[data-finance-view='transactions']")?.addEventListener("click", () => { if (typeof window.renderFinanceView === "function") window.renderFinanceView("transactions"); });
+        state.container.querySelectorAll("[data-finance-view]").forEach(button => button.addEventListener("click", () => { if (typeof window.renderFinanceView === "function") window.renderFinanceView(button.dataset.financeView); }));
+        state.container.querySelector("[data-request-payment]")?.addEventListener("click", () => {
+            if (!canManage()) return;
+            if (typeof window.openFinancePaymentRequest === "function") window.openFinancePaymentRequest();
+            else if (typeof openFinancePaymentRequest === "function") openFinancePaymentRequest();
+            else window.renderFinanceView?.("payments");
+        });
+        state.container.querySelector("[data-dashboard-receipt]")?.addEventListener("click", event => {
+            const id = event.currentTarget.dataset.dashboardReceipt;
+            const receipts = [
+                ...(window.LORDBLESS_CENTRAL_SERVICE_PAYMENTS_DATA?.receipts || []),
+                ...(window.LORDBLESS_ASSESSMENT_FINANCE_RECEIPTS || [])
+            ];
+            const receipt = receipts.find(item => String(item.id || item.receiptNumber || item.receipt_number) === String(id));
+            if (receipt) openDashboardReceipt(receipt);
+        });
         state.container.querySelector("[data-apply-transaction-search]")?.addEventListener("click", () => { state.transactionSearch = state.container.querySelector("#fm-transaction-search")?.value || ""; draw(); });
         state.container.querySelector("#fm-transaction-search")?.addEventListener("keydown", event => { if (event.key === "Enter") { event.preventDefault(); state.transactionSearch = event.currentTarget.value; draw(); } });
         state.container.querySelector("#fm-transaction-type")?.addEventListener("change", event => { state.transactionType = event.target.value; draw(); });
@@ -854,7 +1134,7 @@
             if (error) throw error;
             state.correctionKeys.delete(`${values.source_type}:${values.source_payment_id}`);
             state.success = "Verified payment allocation/reference correction saved. The original receipt and payment amount remain unchanged.";
-            await loadRecords();
+            await loadRecords(true);
         } catch (error) {
             state.error = `Payment correction was not saved: ${error?.message || "Connection error"}`;
             draw();
@@ -901,7 +1181,7 @@
             if (error) throw error;
             state.refundKeys.delete(`${values.source_type}:${values.source_id}`);
             state.success = "Refund recorded and linked to the verified payment. The original receipt remains preserved.";
-            await loadRecords();
+            await loadRecords(true);
         } catch (error) {
             state.error = `Refund was not recorded: ${error?.message || "Connection error"}`;
             draw();
@@ -937,7 +1217,7 @@
                 : await lordblessSupabase.from("finance_accounts").insert(values);
             if (result.error) throw result.error;
             state.success = accountId ? "Financial account updated." : "Financial account saved.";
-            await loadRecords();
+            await loadRecords(true);
         } catch (error) {
             state.error = `Financial account was not saved: ${error?.message || "Connection error"}`;
             state.busy = false;
@@ -953,7 +1233,7 @@
                 .update({ status: nextStatus }).eq("id", button.dataset.toggleAccount);
             if (error) throw error;
             state.success = nextStatus === "archived" ? "Financial account archived." : "Financial account reactivated.";
-            await loadRecords();
+            await loadRecords(true);
         } catch (error) {
             state.error = `Financial account status was not updated: ${error?.message || "Connection error"}`;
             draw();
@@ -971,7 +1251,7 @@
                 try { sessionStorage.removeItem(operationStorageKey); } catch (error) { /* Ignore unavailable session storage. */ }
             }
             state.success = success;
-            await loadRecords();
+            await loadRecords(true);
         } catch (error) {
             state.error = `${success} failed: ${error?.message || "Connection error"}`;
             draw();
@@ -1032,5 +1312,13 @@
         container.innerHTML = `<div class="empty-state">Loading saved financial records…</div>`;
         await loadRecords();
     }
-    window.LORDBLESS_FINANCIAL_MANAGEMENT = { render, refresh: loadRecords };
+    [
+        "lordbless:assessment-payment-request-created",
+        "lordbless:assessment-payment-verified",
+        "lordbless:central-service-payment-updated",
+        "lordbless:payment-data-updated",
+        "lordbless:payment-verified",
+        "lordbless:payment-request-created"
+    ].forEach(eventName => window.addEventListener(eventName, () => { recordsLoadedAt = 0; }));
+    window.LORDBLESS_FINANCIAL_MANAGEMENT = { render, refresh: () => loadRecords(true) };
 })();

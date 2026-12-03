@@ -528,7 +528,7 @@
 
 
                 if (
-                    payment.status !== "cancelled" && payment.amountOutstanding > 0
+                    !["cancelled", "completed", "verified", "voided"].includes(payment.status) && payment.amountOutstanding > 0
                 ) {
 
                     account
@@ -598,7 +598,7 @@
 
 
                 if (
-                    payment.status !== "cancelled" && payment.amountOutstanding > 0
+                    !["cancelled", "completed", "verified", "voided"].includes(payment.status) && payment.amountOutstanding > 0
                 ) {
 
                     totals[

@@ -165,8 +165,23 @@
         return data;
     }
 
-    async function loadAdmin() {
-        return normalize(await rpc("list_admin_client_service_payments"));
+    let adminSnapshot = null;
+    let adminSnapshotAt = 0;
+    let adminSnapshotPromise = null;
+    async function loadAdmin(force = false) {
+        if (adminSnapshotPromise) return adminSnapshotPromise;
+        if (!force && adminSnapshot && Date.now() - adminSnapshotAt < 15000) return adminSnapshot;
+        adminSnapshotPromise = rpc("list_admin_client_service_payments").then(normalize);
+        try {
+            adminSnapshot = await adminSnapshotPromise;
+            adminSnapshotAt = Date.now();
+            return adminSnapshot;
+        } catch (error) {
+            adminSnapshotAt = 0;
+            throw error;
+        } finally {
+            adminSnapshotPromise = null;
+        }
     }
 
     async function loadClient() {

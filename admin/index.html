@@ -61,7 +61,16 @@
     <button type="button" class="nav-item" data-view="followups"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>Follow-ups</button>
     <button type="button" class="nav-item" data-view="documents"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v5h5M9 13h6M9 17h6"/></svg></span>Documents</button>
     <div class="nav-group-label">FINANCE &amp; COMMERCE</div>
-    <button type="button" class="nav-item" data-view="finance"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3M20 5v6M4 11v6c0 1.7 3.6 3 8 3M20 11v6c0 1.7-3.6 3-8 3"/></svg></span>Finance</button>
+    <button type="button" class="nav-item" data-view="finance" aria-expanded="false" aria-controls="finance-main-subnav"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3M20 5v6M4 11v6c0 1.7 3.6 3 8 3M20 11v6c0 1.7-3.6 3-8 3"/></svg></span><span class="nav-item-label">Finance</span><span class="nav-chevron" aria-hidden="true">⌄</span></button>
+    <div class="finance-main-subnav" id="finance-main-subnav" aria-label="Finance sections">
+        <button type="button" class="finance-nav-item active" data-finance-view="overview">Overview</button>
+        <button type="button" class="finance-nav-item" data-finance-view="transactions">Transactions</button>
+        <button type="button" class="finance-nav-item" data-finance-view="accounts">Accounts</button>
+        <button type="button" class="finance-nav-item" data-finance-view="payments">Payments</button>
+        <button type="button" class="finance-nav-item" data-finance-view="sales">Sales</button>
+        <button type="button" class="finance-nav-item" data-finance-view="receipts">Invoices &amp; Receipts</button>
+        <button type="button" class="finance-nav-item" data-finance-view="reports">Reports</button>
+    </div>
     <button type="button" class="nav-item" data-view="autos"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 11 2-5h10l2 5M3 11h18v7H3zM6 18v2M18 18v2"/><circle cx="7" cy="14" r="1"/><circle cx="17" cy="14" r="1"/></svg></span>AUTOS Catalogue</button>
     <div class="nav-group-label">COMMUNICATIONS</div>
     <button type="button" class="nav-item" data-view="stories"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h5"/></svg></span>Stories &amp; Promotions</button>
@@ -217,81 +226,6 @@
         <!-- FINANCE LAYOUT -->
 
         <div class="finance-layout">
-
-            <!-- FINANCE INTERNAL NAVIGATION -->
-
-            <aside
-                class="finance-sidebar"
-                aria-label="Finance navigation"
-            >
-
-                <button
-                    type="button"
-                    class="finance-nav-item active"
-                    data-finance-view="overview"
-                >
-                    <span class="finance-nav-icon">▦</span>
-                    Overview
-                </button>
-
-
-                <button
-                    type="button"
-                    class="finance-nav-item"
-                    data-finance-view="transactions"
-                >
-                    <span class="finance-nav-icon">↔</span>
-                    Transactions
-                </button>
-
-
-                <button
-                    type="button"
-                    class="finance-nav-item"
-                    data-finance-view="accounts"
-                >
-                    <span class="finance-nav-icon">▣</span>
-                    Accounts
-                </button>
-
-
-                <button
-                    type="button"
-                    class="finance-nav-item"
-                    data-finance-view="payments"
-                >
-                    <span class="finance-nav-icon">€</span>
-                    Payments
-                </button>
-
-
-                <button type="button" class="finance-nav-item" data-finance-view="sales">
-                    <span class="finance-nav-icon">▤</span>
-                    Sales
-                </button>
-
-
-                <button
-                    type="button"
-                    class="finance-nav-item"
-                    data-finance-view="receipts"
-                >
-                    <span class="finance-nav-icon">▤</span>
-                    Invoices &amp; Receipts
-                </button>
-
-
-                <button
-                    type="button"
-                    class="finance-nav-item"
-                    data-finance-view="reports"
-                >
-                    <span class="finance-nav-icon">▥</span>
-                    Reports
-                </button>
-
-            </aside>
-
 
             <!-- FINANCE CONTENT -->
 

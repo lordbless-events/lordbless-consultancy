@@ -1031,26 +1031,31 @@ function setupAdminDocumentRequestEvents() {
    NAVIGATION
 ========================================= */
 
+function setMobileNavigationOpen(isOpen) {
+    const sidebar = document.querySelector(".sidebar");
+    const menuToggle = document.querySelector(".admin-menu-toggle");
+    const sidebarBackdrop = document.querySelector(".admin-sidebar-backdrop");
+    const isCompactNavigation = window.innerWidth <= 900;
+
+    sidebar?.classList.toggle("is-open", isOpen);
+    if (sidebar) sidebar.inert = isCompactNavigation && !isOpen;
+    document.body.classList.toggle("admin-navigation-open", isOpen);
+    if (menuToggle) {
+        menuToggle.setAttribute("aria-expanded", String(isOpen));
+        menuToggle.setAttribute("aria-label", isOpen ? "Close navigation" : "Open navigation");
+    }
+    if (sidebarBackdrop) {
+        sidebarBackdrop.hidden = !isOpen;
+        sidebarBackdrop.tabIndex = isOpen ? 0 : -1;
+    }
+}
+
 function setupNavigation() {
 
     const sidebar = document.querySelector(".sidebar");
     const menuToggle = document.querySelector(".admin-menu-toggle");
     const sidebarBackdrop = document.querySelector(".admin-sidebar-backdrop");
     const isCompactNavigation = () => window.innerWidth <= 900;
-
-    const setMobileNavigationOpen = isOpen => {
-        sidebar?.classList.toggle("is-open", isOpen);
-        if (sidebar) sidebar.inert = isCompactNavigation() && !isOpen;
-        document.body.classList.toggle("admin-navigation-open", isOpen);
-        if (menuToggle) {
-            menuToggle.setAttribute("aria-expanded", String(isOpen));
-            menuToggle.setAttribute("aria-label", isOpen ? "Close navigation" : "Open navigation");
-        }
-        if (sidebarBackdrop) {
-            sidebarBackdrop.hidden = !isOpen;
-            sidebarBackdrop.tabIndex = isOpen ? 0 : -1;
-        }
-    };
 
     setMobileNavigationOpen(false);
     window.addEventListener("resize", () => {
@@ -1102,7 +1107,6 @@ function setupNavigation() {
 
 }
 
-
 function setActiveNavigation(
     view
 ) {
@@ -1119,6 +1123,9 @@ function setActiveNavigation(
             );
 
         });
+
+    const financeToggle = document.querySelector('.nav-item[data-view="finance"]');
+    if (financeToggle) financeToggle.setAttribute("aria-expanded", String(view === "finance"));
 
 }
 
@@ -1171,46 +1178,21 @@ function renderFinanceWorkspace() {
 ========================================= */
 
 function setupFinanceNavigation() {
-
-    document
-        .querySelectorAll(
-            ".finance-nav-item"
-        )
-        .forEach(item => {
-
-            item.addEventListener(
-                "click",
-                () => {
-
-                    const view =
-                        item.dataset.financeView;
-
-                    if (!view) {
-                        return;
-                    }
-
-                    document
-                        .querySelectorAll(
-                            ".finance-nav-item"
-                        )
-                        .forEach(navItem => {
-
-                            navItem.classList.toggle(
-                                "active",
-                                navItem === item
-                            );
-
-                        });
-
-
-                    renderFinanceView(
-                        view
-                    );
-
-                }
-            );
-
+    const financeNavigation = document.getElementById("finance-main-subnav");
+    if (!financeNavigation || financeNavigation.dataset.bound === "true") return;
+    financeNavigation.dataset.bound = "true";
+    financeNavigation.addEventListener("click", event => {
+        const item = event.target.closest("[data-finance-view]");
+        const view = item?.dataset.financeView;
+        if (!view) return;
+        financeNavigation.querySelectorAll("[data-finance-view]").forEach(navItem => {
+            navItem.classList.toggle("active", navItem === item);
+            if (navItem === item) navItem.setAttribute("aria-current", "page");
+            else navItem.removeAttribute("aria-current");
         });
+        setMobileNavigationOpen(false);
+        renderFinanceView(view);
+    });
 
 }
 
@@ -1242,7 +1224,7 @@ async function loadAdminCentralServicePayments(force = false) {
     LORDBLESS_CENTRAL_SERVICE_PAYMENTS_LOADING = true;
     try {
         LORDBLESS_CENTRAL_SERVICE_PAYMENTS_DATA =
-            await window.LORDBLESS_CENTRAL_SERVICE_PAYMENTS.loadAdmin();
+            await window.LORDBLESS_CENTRAL_SERVICE_PAYMENTS.loadAdmin(force);
         LORDBLESS_CENTRAL_SERVICE_PAYMENTS_ERROR = "";
         const bridge = window.LORDBLESS_PAYMENT_BRIDGE;
         bridge?.setRemotePaymentSnapshot?.({
@@ -2091,6 +2073,12 @@ function renderFinanceView(
 
     LORDBLESS_FINANCE_ACTIVE_VIEW =
         view;
+
+    document.querySelectorAll("#finance-main-subnav [data-finance-view]").forEach(item => {
+        item.classList.toggle("active", item.dataset.financeView === view);
+        if (item.dataset.financeView === view) item.setAttribute("aria-current", "page");
+        else item.removeAttribute("aria-current");
+    });
 
 
     const container =

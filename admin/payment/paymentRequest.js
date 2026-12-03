@@ -1975,7 +1975,7 @@
             });
             PAYMENT_SERVICES = services;
             const categories = [...new Set(services.map(service => service.category))].sort((a, b) => a.localeCompare(b));
-            category.innerHTML = `<option value="">All categories</option>${categories.map(value => `<option value="${escapeHtml(value)}">${escapeHtml(value)}</option>`).join("")}`;
+            if (category) category.innerHTML = `<option value="">All categories</option>${categories.map(value => `<option value="${escapeHtml(value)}">${escapeHtml(value)}</option>`).join("")}`;
             drawOptions();
         }).catch(error => {
             selectedHost.insertAdjacentHTML("beforebegin", `<p class="lordbless-payment-form-message" data-type="error" style="display:block">The active service catalogue could not be refreshed: ${escapeHtml(error?.message || "connection error")}. Existing catalogue entries are shown for this request.</p>`);
