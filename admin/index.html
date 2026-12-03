@@ -238,6 +238,26 @@
                 <button
                     type="button"
                     class="finance-nav-item"
+                    data-finance-view="transactions"
+                >
+                    <span class="finance-nav-icon">↔</span>
+                    Transactions
+                </button>
+
+
+                <button
+                    type="button"
+                    class="finance-nav-item"
+                    data-finance-view="accounts"
+                >
+                    <span class="finance-nav-icon">▣</span>
+                    Accounts
+                </button>
+
+
+                <button
+                    type="button"
+                    class="finance-nav-item"
                     data-finance-view="payments"
                 >
                     <span class="finance-nav-icon">€</span>
@@ -245,13 +265,9 @@
                 </button>
 
 
-                <button
-                    type="button"
-                    class="finance-nav-item"
-                    data-finance-view="verification"
-                >
-                    <span class="finance-nav-icon">✓</span>
-                    Verification
+                <button type="button" class="finance-nav-item" data-finance-view="sales">
+                    <span class="finance-nav-icon">▤</span>
+                    Sales
                 </button>
 
 
@@ -261,7 +277,7 @@
                     data-finance-view="receipts"
                 >
                     <span class="finance-nav-icon">▤</span>
-                    Receipts
+                    Invoices &amp; Receipts
                 </button>
 
 
@@ -923,6 +939,7 @@
      PAYMENT COMPONENTS
      ========================================================= -->
 
+<script src="payment/paymentInstructions.js?v=20261202-003b"></script>
 <script src="payment/paymentRequest.js"></script>
 
 <script src="payment/payments.js"></script>
@@ -934,7 +951,8 @@
 <script src="payment/paymentHistory.js"></script>
 
 <script src="payment/financeDashboard.js"></script>
-<script src="payment/financialManagement.js"></script>
+<script src="payment/financialManagement.js?v=20261202-003b-final"></script>
+<script src="payment/paymentCatalogue.js"></script>
 <script src="components/settings.js"></script>
 
 <!-- =========================================================

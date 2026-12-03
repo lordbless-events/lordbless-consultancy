@@ -51,8 +51,9 @@
         "LORDBLESS_PAYMENT_REQUEST";
 
 
-    const DEFAULT_CURRENCY =
-        "EUR";
+    const DEFAULT_CURRENCY = "EUR";
+    const DIVISIONS = [["EDU", "Global Education"], ["CAR", "Global Careers"], ["BUS", "Business Services & China Desk"], ["TRV", "Travel & Tourism"], ["GLD", "Gold Services"], ["AUT", "LORDBLESS AUTOS"], ["DIG", "Digital Products & Resources"], ["ADM", "General Administration"]];
+    const PAYMENT_PURPOSES = [["full_payment", "Full payment"], ["initial_payment", "Initial payment"], ["deposit", "Deposit"], ["instalment", "Instalment"], ["balance_payment", "Balance payment"], ["additional_service", "Additional service"]];
 
 
     /* ============================================================
@@ -76,7 +77,7 @@
      * without rebuilding the payment system.
      */
 
-    const PAYMENT_SERVICES = [
+    let PAYMENT_SERVICES = [
 
         {
             id: "consultation",
@@ -341,8 +342,7 @@
             EUR: "€",
             USD: "$",
             GHS: "₵",
-            GBP: "£",
-            CAD: "$"
+            CNY: "¥"
 
         };
 
@@ -829,6 +829,13 @@
         const isInitialAssessment =
             formData.purpose === "initial_assessment_consultation";
 
+        if (!isInitialAssessment && form.querySelector('[name="paymentMethod"]')) {
+            const methodField = form.querySelector('[name="paymentMethod"]');
+            const methodLabel = methodField.selectedOptions?.[0]?.text || "Other";
+            const instructions = String(formData.paymentInstructions || "").replace(/^Payment method: .*?(\r?\n\r?\n)/i, "").trim();
+            formData.paymentInstructions = `Payment method: ${methodLabel}${instructions ? `\n\n${instructions}` : ""}`;
+        }
+
 
         let selectedServices = [];
 
@@ -1253,6 +1260,10 @@
         if (!isInitialAssessment && isPersistentClient) {
             const submitButton = form.querySelector('[type="submit"]');
             const serviceLabels = selectedServices.map(id => PAYMENT_SERVICES.find(item => item.id === id)?.label || id);
+            if (!DIVISIONS.some(([code]) => code === formData.divisionCode) || !PAYMENT_PURPOSES.some(([code]) => code === formData.paymentPurpose)) {
+                showFormMessage(form, "Select the commercial division and payment purpose.", "error");
+                return null;
+            }
             if (!window.LORDBLESS_CENTRAL_SERVICE_PAYMENTS) {
                 showFormMessage(form, "The secure service-payment module could not be loaded.", "error");
                 return null;
@@ -1278,6 +1289,9 @@
                     tax: Number(formData.tax || 0),
                     amount: Number(formData.amount),
                     currency: formData.currency || DEFAULT_CURRENCY,
+                    catalogueServiceCodes: selectedServices,
+                    divisionCode: formData.divisionCode,
+                    paymentPurpose: formData.paymentPurpose,
                     dueDate: formData.dueDate || null,
                     paymentInstructions: formData.paymentInstructions,
                     adminNote: formData.adminNote
@@ -1585,7 +1599,7 @@
             padding: 26px 30px 22px;
             background: linear-gradient(
                 135deg,
-                #07182f,
+                #004D3C,
                 #102d50
             );
             color: #ffffff;
@@ -1643,7 +1657,7 @@
         .lordbless-payment-context-value {
             font-size: 14px;
             font-weight: 600;
-            color: #152238;
+            color: #004D3C;
         }
 
         .lordbless-payment-section {
@@ -1654,7 +1668,7 @@
             margin: 0 0 12px;
             font-size: 13px;
             font-weight: 700;
-            color: #152238;
+            color: #004D3C;
             text-transform: uppercase;
             letter-spacing: .8px;
         }
@@ -1691,21 +1705,21 @@
         }
 
         .lordbless-payment-service label:hover {
-            border-color: #c6a04d;
+            border-color: #F46A25;
             transform: translateY(-1px);
         }
 
         .lordbless-payment-service input:checked + label {
-            border-color: #c6a04d;
-            background: #fffaf0;
-            box-shadow: 0 4px 14px rgba(160,120,40,.10);
+            border-color: #006B54;
+            background: #eef7f2;
+            box-shadow: 0 4px 14px rgba(0,77,60,.10);
         }
 
         .lordbless-payment-service-name {
             display: block;
             font-size: 13px;
             font-weight: 600;
-            color: #17253a;
+            color: #262A28;
         }
 
         .lordbless-payment-service-category {
@@ -1739,15 +1753,15 @@
             border-radius: 9px;
             outline: none;
             background: #ffffff;
-            color: #17253a;
+            color: #262A28;
             font: inherit;
         }
 
         .lordbless-payment-field input:focus,
         .lordbless-payment-field select:focus,
         .lordbless-payment-field textarea:focus {
-            border-color: #c6a04d;
-            box-shadow: 0 0 0 3px rgba(198,160,77,.12);
+            border-color: #006B54;
+            box-shadow: 0 0 0 3px rgba(0,107,84,.12);
         }
 
         .lordbless-payment-amount-row {
@@ -1760,7 +1774,7 @@
             margin-top: 20px;
             padding: 17px 18px;
             border-radius: 11px;
-            background: #f7f8fa;
+            background: #FCF7EF;
             border: 1px solid #e5e8ed;
         }
 
@@ -1775,7 +1789,7 @@
             margin-top: 5px;
             font-size: 23px;
             font-weight: 700;
-            color: #102c4d;
+            color: #004D3C;
         }
 
         .lordbless-payment-footer {
@@ -1803,12 +1817,12 @@
         }
 
         .lordbless-payment-btn-primary {
-            background: #c6a04d;
-            color: #07182f;
+            background: #006B54;
+            color: #ffffff;
         }
 
         .lordbless-payment-btn-primary:hover {
-            background: #d4b261;
+            background: #004D3C;
         }
 
         .lordbless-payment-form-message {
@@ -1833,13 +1847,29 @@
             border: 1px solid #c8e8d5;
         }
 
+        .payment-catalogue-help { margin: 0 0 10px; color: #52635d; font-size: 12px; }
+        .payment-catalogue-picker { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+        .payment-catalogue-picker > label { display: grid; gap: 5px; font-size: 11px; font-weight: 700; color: #004D3C; }
+        .payment-catalogue-picker input, .payment-catalogue-picker select { width: 100%; min-width: 0; box-sizing: border-box; border: 1px solid #d5e0da; border-radius: 8px; padding: 9px 10px; background: #FFFDFA; color: #262A28; font: inherit; }
+        .payment-catalogue-picker .payment-catalogue-options, .payment-catalogue-selected { grid-column: 1 / -1; }
+        .payment-catalogue-picker [data-service-options]:not([hidden]) { display: grid; max-height: 220px; overflow-y: auto; margin-top: 5px; border: 1px solid #d5e0da; border-radius: 8px; background: #fff; }
+        .payment-catalogue-option { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border: 0; border-bottom: 1px solid #edf1ed; background: #fff; color: #262A28; text-align: left; cursor: pointer; }
+        .payment-catalogue-option:hover, .payment-catalogue-option[aria-selected="true"] { background: #eaf5f0; }
+        .payment-catalogue-option small { color: #52635d; }
+        .payment-catalogue-empty { margin: 0; padding: 10px; color: #52635d; font-size: 12px; }
+        .payment-catalogue-selected { min-height: 24px; color: #52635d; font-size: 12px; }
+        .payment-catalogue-chip { display: inline-flex; align-items: center; gap: 7px; margin: 0 6px 6px 0; padding: 5px 8px; border-radius: 20px; background: #eaf5f0; color: #004D3C; }
+        .payment-catalogue-chip button { border: 0; padding: 0; background: transparent; color: #F46A25; font-weight: 800; cursor: pointer; }
+
         @media (max-width: 650px) {
 
             .lordbless-payment-client,
-            .lordbless-payment-service-grid,
             .lordbless-payment-amount-row {
                 grid-template-columns: 1fr;
             }
+
+            .payment-catalogue-picker { grid-template-columns: 1fr; }
+            .payment-catalogue-picker .payment-catalogue-options, .payment-catalogue-selected { grid-column: auto; }
 
             .lordbless-payment-body {
                 padding: 22px;
@@ -1882,6 +1912,75 @@
     /* ============================================================
        RENDER PREMIUM PAYMENT REQUEST COMPOSER
        ============================================================ */
+
+    function attachCataloguePicker(modal, initialDivision) {
+        const search = modal.querySelector("[data-service-search]");
+        const category = modal.querySelector("[data-service-category]");
+        const options = modal.querySelector("[data-service-options]");
+        const selectedHost = modal.querySelector("[data-selected-services]");
+        const division = modal.querySelector('[name="divisionCode"]');
+        if (!search || !options || !selectedHost) return;
+        let services = PAYMENT_SERVICES.slice();
+        let assignedDivision = new Map();
+        const selected = new Set();
+        const selectedIds = () => [...selected];
+        function drawOptions() {
+            const query = search.value.trim().toLowerCase();
+            const categoryValue = category?.value || "";
+            const divisionValue = division?.value || initialDivision || "";
+            const available = services.filter(service => {
+                const divisionList = assignedDivision.get(service.id) || [];
+                return (!query || `${service.label} ${service.category}`.toLowerCase().includes(query))
+                    && (!categoryValue || service.category === categoryValue)
+                    && (!divisionValue || !divisionList.length || divisionList.includes(divisionValue));
+            });
+            options.innerHTML = available.map(service => `<button type="button" class="payment-catalogue-option" role="option" aria-selected="${selected.has(service.id)}" data-select-service="${escapeHtml(service.id)}"><span>${escapeHtml(service.label)}</span><small>${escapeHtml(service.category)}</small>${selected.has(service.id) ? "<span aria-hidden=\"true\">✓</span>" : ""}</button>`).join("")
+                || `<p class="payment-catalogue-empty">No matching active services.</p>`;
+            options.hidden = !search.matches(":focus");
+            const choices = selectedIds().map(id => services.find(service => service.id === id) || { id, label: id });
+            selectedHost.innerHTML = choices.length
+                ? choices.map(item => `<span class="payment-catalogue-chip"><input type="hidden" name="serviceItems" value="${escapeHtml(item.id)}">${escapeHtml(item.label)}<button type="button" data-remove-service="${escapeHtml(item.id)}" aria-label="Remove ${escapeHtml(item.label)}">×</button></span>`).join("")
+                : "No services selected.";
+            selectedHost.querySelectorAll("[data-remove-service]").forEach(button => button.addEventListener("click", () => { selected.delete(button.dataset.removeService); drawOptions(); }));
+        }
+        options.addEventListener("click", event => {
+            const option = event.target.closest("[data-select-service]");
+            if (!option) return;
+            const id = option.dataset.selectService;
+            if (selected.has(id)) selected.delete(id); else selected.add(id);
+            search.focus();
+            drawOptions();
+        });
+        search.addEventListener("focus", drawOptions);
+        search.addEventListener("input", drawOptions);
+        search.addEventListener("keydown", event => {
+            if (event.key === "Escape") { options.hidden = true; search.blur(); }
+        });
+        category?.addEventListener("change", drawOptions);
+        division?.addEventListener("change", drawOptions);
+        drawOptions();
+        if (!window.lordblessSupabase && !window.supabaseClient && typeof lordblessSupabase === "undefined") return;
+        Promise.all([
+            lordblessSupabase.from("finance_payment_catalogue").select("service_code,label,category,status").eq("status", "active").order("label"),
+            lordblessSupabase.from("finance_payment_catalogue_divisions").select("service_code,division_code,is_active").eq("is_active", true)
+        ]).then(([serviceResult, divisionResult]) => {
+            if (serviceResult.error) throw serviceResult.error;
+            if (divisionResult.error) throw divisionResult.error;
+            services = (serviceResult.data || []).map(row => ({ id: row.service_code, label: row.label, category: row.category || "Other" }));
+            assignedDivision = new Map();
+            (divisionResult.data || []).forEach(row => {
+                const values = assignedDivision.get(row.service_code) || [];
+                values.push(row.division_code);
+                assignedDivision.set(row.service_code, values);
+            });
+            PAYMENT_SERVICES = services;
+            const categories = [...new Set(services.map(service => service.category))].sort((a, b) => a.localeCompare(b));
+            category.innerHTML = `<option value="">All categories</option>${categories.map(value => `<option value="${escapeHtml(value)}">${escapeHtml(value)}</option>`).join("")}`;
+            drawOptions();
+        }).catch(error => {
+            selectedHost.insertAdjacentHTML("beforebegin", `<p class="lordbless-payment-form-message" data-type="error" style="display:block">The active service catalogue could not be refreshed: ${escapeHtml(error?.message || "connection error")}. Existing catalogue entries are shown for this request.</p>`);
+        });
+    }
 
     function render(
         container,
@@ -1961,6 +2060,8 @@
         }
 
 
+        const selectedDivision = String(settings.divisionCode || settings.division_code || journey?.division_code || journey?.divisionCode || "").toUpperCase();
+        const selectedPurpose = String(settings.paymentPurpose || settings.payment_purpose || "full_payment");
         const currency =
             isInitialAssessment
                 ? "GHS"
@@ -2148,80 +2249,27 @@
                             <h3 class="lordbless-payment-section-title">
                                 Service / Support
                             </h3>
+                            <div style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px">
+                                <label style="flex:1 1 180px">Commercial division
+                                    <select name="divisionCode" required style="width:100%">
+                                        <option value="">Select division</option>
+                                        ${DIVISIONS.map(([code,label]) => `<option value="${code}" ${selectedDivision === code ? "selected" : ""}>${escapeHtml(label)}</option>`).join("")}
+                                    </select>
+                                </label>
+                                <label style="flex:1 1 180px">Payment purpose
+                                    <select name="paymentPurpose" required style="width:100%">
+                                        ${PAYMENT_PURPOSES.map(([code,label]) => `<option value="${code}" ${selectedPurpose === code ? "selected" : ""}>${escapeHtml(label)}</option>`).join("")}
+                                    </select>
+                                </label>
+                            </div>
 
-                            <p
-                                style="
-                                    margin:0 0 13px;
-                                    font-size:12px;
-                                    color:#7b8490;
-                                "
-                            >
-                                Select the service or support
-                                covered by this payment request.
-                            </p>
-
-
-                            <div
-                                class="lordbless-payment-service-grid"
-                            >
-
-                                ${
-                                    PAYMENT_SERVICES
-                                        .map(
-                                            function (
-                                                service
-                                            ) {
-
-                                                return `
-
-                                                    <div
-                                                        class="lordbless-payment-service"
-                                                    >
-
-                                                        <input
-                                                            type="checkbox"
-                                                            id="payment-service-${escapeHtml(
-                                                                service.id
-                                                            )}"
-                                                            name="serviceItems"
-                                                            value="${escapeHtml(
-                                                                service.id
-                                                            )}"
-                                                        >
-
-                                                        <label
-                                                            for="payment-service-${escapeHtml(
-                                                                service.id
-                                                            )}"
-                                                        >
-
-                                                            <span
-                                                                class="lordbless-payment-service-name"
-                                                            >
-                                                                ${escapeHtml(
-                                                                    service.label
-                                                                )}
-                                                            </span>
-
-                                                            <span
-                                                                class="lordbless-payment-service-category"
-                                                            >
-                                                                ${escapeHtml(
-                                                                    service.category
-                                                                )}
-                                                            </span>
-
-                                                        </label>
-
-                                                    </div>
-
-                                                `;
-
-                                            }
-                                        )
-                                        .join("")
-                                }
-
+                            <p class="payment-catalogue-help">Search and select services from the active catalogue. Selected services appear below.</p>
+                            <div class="payment-catalogue-picker">
+                                <div class="payment-catalogue-options">
+                                    <label>Search services<input type="search" data-service-search placeholder="Search active services" autocomplete="off" aria-controls="payment-service-options"></label>
+                                    <div id="payment-service-options" data-service-options role="listbox" aria-label="Active payment services" hidden></div>
+                                </div>
+                                <div class="payment-catalogue-selected" data-selected-services aria-live="polite">No services selected.</div>
                             </div>
 
                         </div>`}
@@ -2334,6 +2382,17 @@
                                         GHS
                                     </option>
 
+                                    <option
+                                        value="CNY"
+                                        ${
+                                            currency === "CNY"
+                                                ? "selected"
+                                                : ""
+                                        }
+                                    >
+                                        CNY
+                                    </option>
+
                                 </select>`}
 
                             </div>
@@ -2441,6 +2500,8 @@
             modal
         );
 
+        attachCataloguePicker(modal, selectedDivision);
+
 
         const form =
             modal.querySelector(
@@ -2451,6 +2512,8 @@
         attachForm(
             form
         );
+
+        if (!isInitialAssessment) window.LORDBLESS_FINANCE_PAYMENT_INSTRUCTIONS?.attach(form);
 
 
         /*

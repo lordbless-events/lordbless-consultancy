@@ -2120,20 +2120,8 @@ function renderFinanceView(
 
         case "overview":
 
-            if (
-                window.LORDBLESS_FINANCE_DASHBOARD &&
-                typeof window
-                    .LORDBLESS_FINANCE_DASHBOARD
-                    .render ===
-                    "function"
-            ) {
-
-                window.LORDBLESS_FINANCE_DASHBOARD
-                    .render(
-                        container,
-                        {}
-                    );
-
+            if (window.LORDBLESS_FINANCIAL_MANAGEMENT?.render) {
+                void window.LORDBLESS_FINANCIAL_MANAGEMENT.render(container, "overview");
             } else {
 
                 container.innerHTML = `
@@ -2156,6 +2144,15 @@ function renderFinanceView(
 
             break;
 
+        case "transactions":
+        case "accounts":
+            if (window.LORDBLESS_FINANCIAL_MANAGEMENT?.render) {
+                void window.LORDBLESS_FINANCIAL_MANAGEMENT.render(container, view);
+            } else {
+                container.innerHTML = `<div class="empty-state"><h3>Finance ${view}</h3><p>The finance workspace could not be loaded.</p></div>`;
+            }
+            break;
+
 
         /* =====================================
            PAYMENTS
@@ -2170,7 +2167,10 @@ function renderFinanceView(
 
                     <div class="finance-payments-actionbar">
 
-                        <div></div>
+                        <div class="finance-payment-subnav" aria-label="Payment operations">
+                            <button type="button" class="button button-secondary" data-finance-payment-subview="verification">Awaiting verification</button>
+                            <button type="button" class="button button-secondary" data-finance-payment-subview="catalogue">Payment Catalogue</button>
+                        </div>
 
                         <button
                             type="button"
@@ -2245,10 +2245,20 @@ function renderFinanceView(
 
             }
 
+            container.querySelector("[data-finance-payment-subview='verification']")?.addEventListener("click", () => renderFinanceView("verification"));
+            container.querySelector("[data-finance-payment-subview='catalogue']")?.addEventListener("click", () => {
+                if (window.LORDBLESS_PAYMENT_CATALOGUE?.render) void window.LORDBLESS_PAYMENT_CATALOGUE.render(container);
+                else container.innerHTML = `<p role="alert">The Payment Catalogue module could not be loaded.</p>`;
+            });
+
 
             break;
 
         }
+
+        case "sales":
+            container.innerHTML = `<div class="finance-view"><div class="section-header"><div><span class="section-eyebrow">FUTURE SALES</span><h2>Sales</h2><p>Sales reporting will appear when approved product orders and payment integrations are enabled.</p></div></div><section class="finance-content-card"><h3>Sales foundation</h3><p>Gateway transaction and settlement foundations are prepared. Checkout, live Paystack processing, product delivery and sales figures are not active.</p></section></div>`;
+            break;
 
 
        /* =====================================
@@ -2842,7 +2852,7 @@ function renderFinanceView(
         case "reports":
 
             if (window.LORDBLESS_FINANCIAL_MANAGEMENT?.render) {
-                void window.LORDBLESS_FINANCIAL_MANAGEMENT.render(container);
+                void window.LORDBLESS_FINANCIAL_MANAGEMENT.render(container, "reports");
             } else {
                 container.innerHTML = `<div class="empty-state"><h3>Financial Management</h3><p>The financial reports workspace could not be loaded.</p></div>`;
             }
@@ -7091,13 +7101,26 @@ async function loadAdminDashboardSummary() {
             lordblessSupabase.from("client_assessment_payments")
                 .select("id", { count: "exact", head: true })
                 .not("status", "in", "(paid,cancelled)"),
-            lordblessSupabase.from("client_service_payment_requests")
-                .select("id", { count: "exact", head: true })
-                .not("status", "in", "(paid,cancelled)")
+            lordblessSupabase.rpc("list_admin_client_service_payments")
         ]);
+
         if (assessmentResult.error) throw assessmentResult.error;
         if (centralResult.error) throw centralResult.error;
-        return { count: (assessmentResult.count || 0) + (centralResult.count || 0) };
+
+        const requests = centralResult.data?.requests;
+
+        if (!Array.isArray(requests)) {
+            throw new Error("Service payment requests could not be loaded.");
+        }
+
+        const outstandingCount = requests.filter(item => {
+            const request = item.record || item;
+            return !["paid", "cancelled"].includes(request.status);
+        }).length;
+
+        return {
+            count: (assessmentResult.count || 0) + outstandingCount
+        };
     });
     if (has("consultations.manage")) addCount("appointments", () => lordblessSupabase
         .from("client_appointments").select("id", { count: "exact", head: true })

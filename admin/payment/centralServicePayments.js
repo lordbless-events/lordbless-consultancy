@@ -28,7 +28,9 @@
             ...row,
             id: row.id,
             reference: row.reference,
-            clientId: row.client_id,
+            clientId: row.client_id || "",
+            divisionCode: row.division_code || null,
+            paymentPurpose: row.payment_purpose || null,
             clientName: clientName || "Client",
             clientCode: clientCode || "",
             journeyId: row.journey_id || "",
@@ -36,6 +38,7 @@
             transactionTitle: row.transaction_title || "",
             destination: row.destination || "",
             service: row.service || "",
+            catalogueServiceCodes: Array.isArray(row.catalogue_service_codes) ? row.catalogue_service_codes : [],
             requestType: row.request_type,
             purpose: row.purpose || null,
             description: row.description || row.title,
@@ -81,13 +84,24 @@
             clientCode: request.clientCode,
             transactionId: request.transactionId,
             transactionTitle: request.transactionTitle || request.description,
+            payment_purpose: request.payment_purpose || request.purpose || null,
             description: request.description,
+            service: request.service,
+            purpose: request.purpose,
+            amount_received: payment.amount_received == null ? null : Number(payment.amount_received),
+            payment_date: payment.payment_date,
+            verified_at: payment.verified_at || null,
+            transaction_reference: payment.transaction_reference,
+            client_name: request.clientName,
+            client_code: request.clientCode,
             amount: Number(payment.amount_submitted),
             total: Number(payment.amount_submitted),
             currency: payment.currency,
             paymentMethod: payment.payment_method,
             paymentDate: payment.payment_date,
             transactionReference: payment.transaction_reference,
+            financial_account_id: payment.financial_account_id || null,
+            division_code: payment.division_code || request.division_code || null,
             verifiedAt: payment.verified_at || null,
             verifiedBy: payment.verified_by || null,
             verifiedByName: payment.verified_by_name || "",
@@ -109,7 +123,7 @@
             paymentId: row.payment_id,
             paymentRequestId: row.request_id,
             paymentRequestReference: request?.reference || "",
-            clientId: row.client_id,
+            clientId: row.client_id || request?.clientId || "",
             clientName: request?.clientName || "Client",
             clientCode: request?.clientCode || "",
             description: request?.description || "Service payment",
@@ -142,7 +156,7 @@
             status: "paid"
         }));
         const receipts = (Array.isArray(raw.receipts) ? raw.receipts : []).map(item => toReceipt(item, requests));
-        return { requests, submissions, payments, receipts };
+        return { requests, submissions, payments, receipts, history: Array.isArray(raw.history) ? raw.history : [] };
     }
 
     async function rpc(name, args) {
@@ -167,7 +181,7 @@
         const discount = Number(data.discount || 0);
         const tax = Number(data.tax || 0);
         const journeyId = UUID.test(String(data.journeyId || "")) ? data.journeyId : null;
-        return rpc("create_client_service_payment_request", {
+        return rpc("create_client_service_payment_request_with_catalogue", {
             p_client_id: data.clientId,
             p_request_key: data.requestKey || crypto.randomUUID(),
             p_request_type: data.requestType || "Service Fee",
@@ -186,12 +200,27 @@
             p_currency: String(data.currency || "EUR").toUpperCase(),
             p_due_date: data.dueDate || null,
             p_payment_instructions: data.paymentInstructions || "",
-            p_admin_note: data.adminNote || ""
+            p_admin_note: data.adminNote || "",
+            p_catalogue_service_codes: Array.isArray(data.catalogueServiceCodes) ? [...new Set(data.catalogueServiceCodes)] : [],
+            p_division_code: data.divisionCode || data.division_code || null,
+            p_payment_purpose: data.paymentPurpose || data.payment_purpose || null
         });
     }
 
     async function verifyRequest(requestId, data) {
         const input = data || {};
+        if (input.financialAccountId) {
+            return rpc("verify_client_service_payment_request_to_account", {
+                p_request_id: requestId,
+                p_verification_key: input.verificationKey || crypto.randomUUID(),
+                p_amount_received: Number(input.amountReceived),
+                p_payment_method: input.paymentMethod,
+                p_payment_reference: input.paymentReference || "",
+                p_payment_date: input.paymentDate,
+                p_finance_note: input.financeNote || "",
+                p_financial_account_id: input.financialAccountId
+            });
+        }
         return rpc("verify_client_service_payment_request", {
             p_request_id: requestId,
             p_verification_key: input.verificationKey || crypto.randomUUID(),
@@ -221,8 +250,14 @@
 
     async function updateRequest(request, updates) {
         const value = updates || {};
-        const amount = Number(value.amount ?? request.amount);
-        return rpc("update_client_service_payment_request", {
+        const amount = Number(value.total ?? value.amount ?? request.amount);
+        const discount = Number(value.discount ?? request.discount ?? 0);
+        const tax = Number(value.tax ?? request.tax ?? 0);
+        const subtotal = Number(value.subtotal ?? (amount + discount - tax));
+        if (value.service !== undefined && value.service !== request.service && request.catalogueServiceCodes?.length && !Array.isArray(value.catalogueServiceCodes)) {
+            throw new Error("Select the catalogue services again when changing a catalogued service.");
+        }
+        return rpc("update_client_service_payment_request_with_catalogue", {
             p_request_id: request.id,
             p_expected_updated_at: request.updatedAt || request.updated_at,
             p_title: value.title || value.description || request.title || request.description,
@@ -230,14 +265,19 @@
             p_service: value.service ?? request.service ?? "",
             p_transaction_title: value.transactionTitle ?? request.transactionTitle ?? "",
             p_destination: value.destination ?? request.destination ?? "",
-            p_subtotal: amount,
-            p_discount: 0,
-            p_tax: 0,
+            p_subtotal: subtotal,
+            p_discount: discount,
+            p_tax: tax,
             p_amount: amount,
             p_currency: String(value.currency || request.currency || "EUR").toUpperCase(),
-            p_due_date: value.dueDate || null,
+            p_due_date: (value.dueDate ?? request.dueDate) || null,
             p_payment_instructions: value.paymentInstructions ?? request.paymentInstructions ?? "",
-            p_admin_note: value.adminNote ?? request.adminNote ?? ""
+            p_admin_note: value.adminNote ?? request.adminNote ?? "",
+            p_catalogue_service_codes: Array.isArray(value.catalogueServiceCodes)
+                ? [...new Set(value.catalogueServiceCodes)]
+                : null,
+            p_division_code: value.divisionCode || value.division_code || null,
+            p_payment_purpose: value.paymentPurpose || value.payment_purpose || null
         });
     }
 

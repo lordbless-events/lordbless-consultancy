@@ -18,7 +18,10 @@
         transactionReference: "",
         financeNote: "",
         verifiedBy: "",
-        verificationKey: ""
+        verificationKey: "",
+        financialAccountId: "",
+        receivingAccounts: [],
+        accountLoadError: ""
     };
 
 
@@ -273,6 +276,10 @@
 
             verificationKey:
                 paymentRequest?.databaseServicePaymentRequest ? crypto.randomUUID() : "",
+            financialAccountId: "",
+            receivingAccounts: [],
+            accountLoadError: "",
+            accountLoading: Boolean(paymentRequest?.databaseServicePaymentRequest || paymentRequest?.databaseAssessment),
 
             onComplete:
                 typeof options?.onClose === "function" ? options.onClose : null
@@ -468,30 +475,6 @@
 
 
                                 <option
-                                    value="CAD"
-                                    ${
-                                        verificationState.currency === "CAD"
-                                            ? "selected"
-                                            : ""
-                                    }
-                                >
-                                    CAD
-                                </option>
-
-
-                                <option
-                                    value="GBP"
-                                    ${
-                                        verificationState.currency === "GBP"
-                                            ? "selected"
-                                            : ""
-                                    }
-                                >
-                                    GBP
-                                </option>
-
-
-                                <option
                                     value="CNY"
                                     ${
                                         verificationState.currency === "CNY"
@@ -534,6 +517,17 @@
                                 <option value="">Select method</option>
                                 ${["Bank Transfer","Mobile Money","Card","Cash","Other"].map(method => `<option value="${method}" ${verificationState.paymentMethod === method ? "selected" : ""}>${method}</option>`).join("")}
                             </select>
+                        </div>
+                    ` : ""}
+
+                    ${verificationState.paymentRequest?.databaseServicePaymentRequest || verificationState.paymentRequest?.databaseAssessment ? `
+                        <div>
+                            <label>RECEIVING FINANCIAL ACCOUNT</label>
+                            <select data-field="financialAccountId">
+                                <option value="">Not allocated yet</option>
+                                ${verificationState.receivingAccounts.map(account => `<option value="${escapeHtml(account.id)}" ${verificationState.financialAccountId === account.id ? "selected" : ""}>${escapeHtml(account.name)} · ${escapeHtml(account.currency)} · ${escapeHtml(account.account_type.replaceAll("_", " "))}</option>`).join("")}
+                            </select>
+                            <small data-account-help>${verificationState.accountLoadError ? escapeHtml(verificationState.accountLoadError) : verificationState.receivingAccounts.length ? "Select the account that received these funds." : "Account tracking is not configured; Finance may continue and allocate this payment later."}</small>
                         </div>
                     ` : ""}
 
@@ -625,6 +619,10 @@
             container
         );
 
+        if (verificationState.paymentRequest?.databaseServicePaymentRequest || verificationState.paymentRequest?.databaseAssessment) {
+            void loadReceivingAccounts(container);
+        }
+
     }
 
 
@@ -712,13 +710,54 @@
         }
 
 
-        verificationState[field] =
-            event.target.value;
+        const changed = verificationState[field] !== event.target.value;
+        verificationState[field] = event.target.value;
 
-        if (verificationState.paymentRequest?.databaseServicePaymentRequest) {
+        if (field === "currency") {
+            void loadReceivingAccounts(event.currentTarget.closest(".lbc-payment-verification"));
+        }
+
+        if (changed && verificationState.paymentRequest?.databaseServicePaymentRequest) {
             verificationState.verificationKey = crypto.randomUUID();
         }
 
+    }
+
+    async function loadReceivingAccounts(container) {
+        if (!container || typeof lordblessSupabase === "undefined") { verificationState.accountLoading = false; return; }
+        const currentState = verificationState;
+        currentState.accountLoading = true;
+        const select = container.querySelector('[data-field="financialAccountId"]');
+        const help = container.querySelector("[data-account-help]");
+        if (!select) { currentState.accountLoading = false; return; }
+        try {
+            const { data, error } = await lordblessSupabase.from("finance_accounts")
+                .select("id,name,account_type,currency")
+                .eq("status", "active")
+                .eq("currency", verificationState.currency)
+                .order("name");
+            if (error) throw error;
+            if (verificationState !== currentState) return;
+            verificationState.accountLoadError = "";
+            verificationState.receivingAccounts = data || [];
+            const selectedId = verificationState.financialAccountId;
+            select.innerHTML = `<option value="">${verificationState.receivingAccounts.length ? "Select receiving account" : "No active account in this currency"}</option>${verificationState.receivingAccounts.map(account => `<option value="${escapeHtml(account.id)}">${escapeHtml(account.name)} · ${escapeHtml(account.currency)} · ${escapeHtml(account.account_type.replaceAll("_", " "))}</option>`).join("")}`;
+            if (verificationState.receivingAccounts.some(account => account.id === selectedId)) select.value = selectedId;
+            else verificationState.financialAccountId = "";
+            select.required = verificationState.receivingAccounts.length > 0;
+            if (help) help.textContent = verificationState.receivingAccounts.length
+                ? "Select the account that received these funds."
+                : "No active account exists in this currency. Verification can continue; the payment will remain unallocated.";
+        } catch (error) {
+            if (verificationState !== currentState) return;
+            verificationState.receivingAccounts = [];
+            verificationState.financialAccountId = "";
+            select.innerHTML = '<option value="">Not allocated yet</option>';
+            select.required = false;
+            verificationState.accountLoadError = "Account allocation is unavailable until the Finance accounting migration is applied.";
+            if (help) help.textContent = verificationState.accountLoadError;
+            console.info("LORDBLESS FINANCE ACCOUNT ALLOCATION UNAVAILABLE:", error?.message || error);
+        } finally { currentState.accountLoading = false; }
     }
 
 
@@ -736,7 +775,7 @@
 
         if (
             !Number.isFinite(amount) ||
-            amount <= 0
+            amount <= 0 || Math.abs(amount * 100 - Math.round(amount * 100)) > 1e-7
         ) {
 
             return (
@@ -758,6 +797,10 @@
 
         if (verificationState.paymentRequest?.databaseServicePaymentRequest && !verificationState.paymentMethod) {
             return "Select the payment method Finance confirmed.";
+        }
+        if (verificationState.accountLoading) return "Receiving accounts are still loading. Please try again.";
+        if (verificationState.receivingAccounts.length && !verificationState.financialAccountId) {
+            return "Select the financial account that received the payment.";
         }
 
 
@@ -1004,7 +1047,8 @@
                         paymentMethod: verificationState.paymentMethod,
                         paymentReference: verificationState.transactionReference.trim(),
                         paymentDate: verificationState.paymentDate,
-                        financeNote: verification.financeNote
+                        financeNote: verification.financeNote,
+                        financialAccountId: verificationState.financialAccountId || null
                     }
                 );
                 const receipt = result?.receipt;
@@ -1050,13 +1094,14 @@
             if (confirmButton) confirmButton.disabled = true;
             try {
                 const { data: verificationData, error: verificationError } = await lordblessSupabase.rpc(
-                    "verify_initial_assessment_payment",
+                    verificationState.financialAccountId ? "verify_initial_assessment_payment_to_account" : "verify_initial_assessment_payment",
                     {
                         p_payment_id: originalRequest.id,
                         p_amount_received: receivedAmount,
                         p_payment_date: verification.paymentDate,
                         p_transaction_reference: verification.transactionReference,
-                        p_finance_note: verification.financeNote || null
+                        p_finance_note: verification.financeNote || null,
+                        ...(verificationState.financialAccountId ? { p_financial_account_id: verificationState.financialAccountId } : {})
                     }
                 );
                 if (verificationError) throw verificationError;

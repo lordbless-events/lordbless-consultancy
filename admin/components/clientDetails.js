@@ -590,6 +590,62 @@
             </section>`;
     }
 
+    function renderClientFinanceData(panel, model, clientId, data, refunds = [], refundError = "") {
+        const requests = (data.requests || []).filter(item => String(item.clientId || item.client_id || "") === String(clientId));
+        const payments = (data.payments || []).filter(item => String(item.clientId || item.client_id || "") === String(clientId));
+        const receipts = (data.receipts || []).filter(item => String(item.clientId || item.client_id || "") === String(clientId));
+        const assessment = model.assessmentPayment || null;
+        const balances = new Map();
+        function add(currency, key, amount) {
+            if (!currency) return;
+            const row = balances.get(currency) || { requested: 0, paid: 0, outstanding: 0 };
+            row[key] += Number(amount) || 0;
+            balances.set(currency, row);
+        }
+        const refundsFor = paymentIds => refunds.filter(refund => paymentIds.has(String(refund.related_source_id || "")))
+            .reduce((sum, refund) => sum + Number(refund.amount || 0), 0);
+        requests.forEach(item => {
+            const currency = item.currency || "GHS";
+            const amount = Number(item.amount || item.total || 0);
+            const paymentIds = new Set(payments.filter(payment => String(payment.paymentRequestId || payment.payment_request_id || "") === String(item.id)).map(payment => String(payment.id)));
+            const paid = Math.max(0, Number(item.amountPaid || item.amount_paid || 0) - refundsFor(paymentIds));
+            add(currency, "requested", amount);
+            add(currency, "paid", paid);
+            add(currency, "outstanding", Math.max(0, amount - paid));
+        });
+        if (assessment) {
+            const amount = Number(assessment.amount ?? assessment.standard_amount ?? 0);
+            const paid = assessment.status === "paid" && assessment.verification_status === "verified" ? Number(assessment.amount_received || assessment.amount || 0) : 0;
+            if (amount > 0) {
+                const netPaid = Math.max(0, paid - refundsFor(new Set(assessment.id ? [String(assessment.id)] : [])));
+                add("GHS", "requested", amount);
+                add("GHS", "paid", netPaid);
+                add("GHS", "outstanding", Math.max(0, amount - netPaid));
+            }
+        }
+        const summary = [...balances.entries()].map(([currency, value]) => `<div class="client-profile-finance-currency"><h4>${escapeClientDetails(currency)}</h4><div class="detail-grid"><div><span>Total requested</span><strong>${currency} ${value.requested.toFixed(2)}</strong></div><div><span>Verified payments</span><strong>${currency} ${value.paid.toFixed(2)}</strong></div><div><span>Outstanding</span><strong>${currency} ${value.outstanding.toFixed(2)}</strong></div></div></div>`).join("");
+        const requestRows = requests.map(item => {
+            const currency = item.currency || "GHS";
+            const paymentIds = new Set(payments.filter(payment => String(payment.paymentRequestId || payment.payment_request_id || "") === String(item.id)).map(payment => String(payment.id)));
+            const paid = Math.max(0, Number(item.amountPaid || item.amount_paid || 0) - refundsFor(paymentIds));
+            const requested = Number(item.amount || item.total || 0);
+            return `<tr><td>${escapeClientDetails(item.reference || "—")}</td><td>${escapeClientDetails(item.title || item.description || item.service || "Service payment")}</td><td>${escapeClientDetails(item.status || "requested")}</td><td>${escapeClientDetails(currency)} ${requested.toFixed(2)}</td><td>${escapeClientDetails(currency)} ${paid.toFixed(2)}</td><td>${escapeClientDetails(currency)} ${Math.max(0, requested - paid).toFixed(2)}</td></tr>`;
+        }).join("");
+        const paymentRows = payments.map(item => {
+            const receipt = receipts.find(receiptItem => String(receiptItem.paymentId || receiptItem.payment_id || "") === String(item.id)) || {};
+            return `<tr><td>${escapeClientDetails(formatDate(item.paymentDate || item.payment_date || item.verifiedAt || item.verified_at))}</td><td>${escapeClientDetails(item.purpose || item.description || item.service || "Client payment")}</td><td>${escapeClientDetails(item.currency || "GHS")} ${Number(item.amountReceived || item.amount_received || item.amount || 0).toFixed(2)}</td><td>${escapeClientDetails(receipt.receiptNumber || receipt.receipt_number || item.receiptNumber || item.receipt_number || "—")}</td></tr>`;
+        }).join("");
+        const assessmentRow = assessment?.receipt_number && assessment.status === "paid" && assessment.verification_status === "verified"
+            ? `<tr><td>${escapeClientDetails(formatDate(assessment.payment_date || assessment.verified_at))}</td><td>Initial assessment and consultation</td><td>GHS ${Number(assessment.amount_received || assessment.amount || 0).toFixed(2)}</td><td>${escapeClientDetails(assessment.receipt_number)}</td></tr>`
+            : "";
+        const refundRows = refunds.map(item => `<tr><td>${escapeClientDetails(formatDate(item.entry_date))}</td><td>${escapeClientDetails(item.payment_reference || "—")}</td><td>${escapeClientDetails(item.currency || "GHS")} ${Number(item.amount || 0).toFixed(2)}</td><td>${escapeClientDetails(item.description || item.remarks || "Refund")}</td></tr>`).join("");
+        panel.innerHTML = `<section class="detail-card full-width"><div class="section-header"><div><h3>Client Financial Profile</h3><p class="section-subtitle">Amounts are separated by currency. Verified source payments, refunds and receipts remain linked to their original records.</p></div><button type="button" class="button button-secondary" data-client-profile-route="finance">Open Finance</button></div>${summary || `<p>No financial requests or payments are recorded for this client.</p>`}<h4>Payment requests</h4><div class="lbc-finance-client-table-wrap"><table class="lbc-finance-client-table"><thead><tr><th>Reference</th><th>Service</th><th>Status</th><th>Requested</th><th>Paid</th><th>Outstanding</th></tr></thead><tbody>${requestRows || `<tr><td colspan="6">No service payment requests.</td></tr>`}</tbody></table></div><h4>Verified payment and receipt history</h4><div class="lbc-finance-client-table-wrap"><table class="lbc-finance-client-table"><thead><tr><th>Date</th><th>Payment</th><th>Amount received</th><th>Receipt</th></tr></thead><tbody>${paymentRows}${assessmentRow || (!paymentRows ? `<tr><td colspan="4">No verified payment history.</td></tr>` : "")}</tbody></table></div><h4>Refund history</h4>${refundError ? `<p role="status">Refund history is currently unavailable: ${escapeClientDetails(refundError)}</p>` : `<div class="lbc-finance-client-table-wrap"><table class="lbc-finance-client-table"><thead><tr><th>Date</th><th>Reference</th><th>Refunded</th><th>Details</th></tr></thead><tbody>${refundRows || `<tr><td colspan="4">No refunds recorded.</td></tr>`}</tbody></table></div>`}</section>`;
+        panel.querySelector("[data-client-profile-route='finance']")?.addEventListener("click", () => {
+            document.getElementById("enquiry-modal")?.classList.add("hidden");
+            document.querySelector('.nav-item[data-view="finance"]')?.click();
+        });
+    }
+
     function renderEnquiry(container, model) {
         const enquiry = model.enquiry || {};
         const client = { ...(enquiry.client || {}), ...(model.client || {}) };
@@ -696,7 +752,7 @@
                     <div class="detail-grid"><section class="detail-card full-width"><h3>Portal Onboarding</h3>${renderPortalAccess(model.portalState || model, model.clientId)}</section>${renderAssessment(model, model.clientId) || `<section class="detail-card full-width"><h3>Initial Assessment Payment</h3><p>Finance permission is required to view or manage the initial assessment payment.</p></section>`}</div>
                 </section>
                 ${model.canReadProfessionalAssessment ? `<section class="client-profile-panel" id="client-profile-panel-assessment" role="tabpanel" aria-labelledby="client-profile-tab-assessment" data-client-profile-panel="assessment" hidden>${renderProfessionalAssessments(model)}</section>` : ""}
-                ${model.canReadFinance ? `<section class="client-profile-panel" id="client-profile-panel-finance" role="tabpanel" aria-labelledby="client-profile-tab-finance" data-client-profile-panel="finance" hidden><section class="detail-card full-width"><h3>Finance</h3><p>Payment requests, verification, receipts and financial history remain managed in the existing Finance workspace.</p><button type="button" class="button button-secondary" data-client-profile-route="finance">Open Finance</button></section></section>` : ""}
+                ${model.canReadFinance ? `<section class="client-profile-panel" id="client-profile-panel-finance" role="tabpanel" aria-labelledby="client-profile-tab-finance" data-client-profile-panel="finance" hidden><p role="status" data-client-finance-loading>Loading client financial profile…</p></section>` : ""}
                 ${hasJourneyContext ? `<section class="client-profile-panel" id="client-profile-panel-journeys" role="tabpanel" aria-labelledby="client-profile-tab-journeys" data-client-profile-panel="journeys" hidden>${journeyPanel}</section>` : ""}
                 ${(isRegistered || (model.canReadDocuments && hasExistingDocuments)) ? `<section class="client-profile-panel" id="client-profile-panel-documents" role="tabpanel" aria-labelledby="client-profile-tab-documents" data-client-profile-panel="documents" hidden>${documentsPanel}</section>` : ""}
                 ${(isRegistered || hasAppointments) ? `<section class="client-profile-panel" id="client-profile-panel-appointments" role="tabpanel" aria-labelledby="client-profile-tab-appointments" data-client-profile-panel="appointments" hidden>${appointmentsPanel}</section>` : ""}
@@ -749,6 +805,32 @@
                 document.querySelector(`.nav-item[data-view="${button.dataset.clientProfileRoute}"]`)?.click();
             });
         });
+        if (model.canReadFinance && model.clientId) {
+            const financePanel = container.querySelector('[data-client-profile-panel="finance"]');
+            const paymentService = window.LORDBLESS_CENTRAL_SERVICE_PAYMENTS;
+            Promise.resolve().then(() => {
+                if (!paymentService?.loadAdmin) throw new Error("The Finance payment service is not available.");
+                return paymentService.loadAdmin();
+            }).then(async data => {
+                let refunds = [];
+                let refundError = "";
+                const payments = data?.payments || [];
+                const assessmentId = model.assessmentPayment?.id;
+                const sourceIds = [...new Set([...payments.map(item => String(item.id || "")), ...(assessmentId ? [String(assessmentId)] : [])].filter(Boolean))];
+                if (sourceIds.length && typeof lordblessSupabase !== "undefined") {
+                    const refundResult = await lordblessSupabase.from("finance_adjustments")
+                        .select("id,related_source_type,related_source_id,entry_date,amount,currency,payment_reference,description,remarks")
+                        .eq("transaction_class", "refund")
+                        .in("related_source_id", sourceIds)
+                        .order("entry_date", { ascending: false });
+                    if (refundResult.error) refundError = refundResult.error.message;
+                    else refunds = refundResult.data || [];
+                }
+                if (financePanel?.isConnected) renderClientFinanceData(financePanel, model, model.clientId, data || {}, refunds, refundError);
+            }).catch(error => {
+                if (financePanel?.isConnected) financePanel.innerHTML = `<section class="detail-card full-width"><h3>Client Financial Profile</h3><p role="alert">Client financial records could not be loaded: ${escapeClientDetails(error?.message || "Finance connection error")}</p></section>`;
+            });
+        }
     }
     window.LORDBLESS_CLIENT_DETAILS = window.LORDBLESS_CLIENT_DETAILS || {};
     window.LORDBLESS_CLIENT_DETAILS.renderEnquiry = renderEnquiry;

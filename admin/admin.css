@@ -2426,7 +2426,7 @@ body {
     width: 172px;
     height: 58px;
     margin: 0 0 16px;
-    background-image: url("../LORDBLESS_Brand_Assets/PNG/02_Horizontal_No_Tagline.png");
+    background-image: url("../LORDBLESS_Brand_Assets/PNG/04_White_Reversed.png");
     background-repeat: no-repeat;
     background-position: left center;
     background-size: contain;
@@ -6316,6 +6316,15 @@ input[type="checkbox"]:focus-visible {
     flex: 0 0 205px;
 }
 
+.lbc-finance-currency-filter {
+    display: grid;
+    min-width: 150px;
+    gap: 4px;
+    color: #455266;
+    font-size: 11px;
+    font-weight: 700;
+}
+
 .lbc-finance-search input:focus,
 .lbc-finance-toolbar select:focus {
     border-color: #9a8157;
@@ -7803,6 +7812,27 @@ input[type="checkbox"]:focus-visible {
     padding: 0 20px;
     border-radius: 8px;
     font-weight: 700;
+}
+
+/* Finance workspace responsive refinements, scoped to the Finance section. */
+.finance-workspace .finance-sidebar { background: #FFFDFA; border-color: #e7e1d7; }
+.finance-workspace .finance-nav-item { color: #004D3C; }
+.finance-workspace .finance-nav-item:hover { background: #eef7f2; color: #004D3C; }
+.finance-workspace .finance-nav-item.active { background: #006B54; color: #fff; }
+.finance-workspace .finance-nav-icon { background: #eef7f2; color: #006B54; }
+.finance-workspace .finance-nav-item.active .finance-nav-icon { background: rgba(255,255,255,.16); color: #fff; }
+.finance-workspace .finance-content { min-width: 0; padding: 22px; background: #FCF7EF; border-color: #e7e1d7; }
+.finance-workspace .finance-payments-actionbar { justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.finance-payment-subnav { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 900px) {
+    .finance-workspace .finance-sidebar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+    .finance-workspace .finance-sidebar { display: flex; overflow-x: auto; gap: 5px; padding: 7px; scroll-snap-type: x proximity; }
+    .finance-workspace .finance-nav-item { flex: 0 0 auto; min-width: 90px; min-height: 60px; scroll-snap-align: start; }
+    .finance-workspace .finance-content { padding: 12px; }
+    .finance-payment-subnav { flex: 1 1 100%; }
+    .finance-payment-subnav button { flex: 1 1 140px; }
 }
 /* =========================================================
    LORDBLESS FINANCE

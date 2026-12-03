@@ -60,6 +60,7 @@
         requested: "Requested",
         awaiting_verification: "Awaiting Verification",
         viewed: "Viewed",
+        partially_paid: "Partially Paid",
         paid: "Paid",
         overdue: "Overdue",
         cancelled: "Cancelled",
@@ -72,6 +73,7 @@
 
         search: "",
         status: "all",
+        currency: "all",
         activeContainer: null
 
     };
@@ -103,9 +105,7 @@
         const numeric =
             Number(amount) || 0;
 
-        const config =
-            CURRENCIES[currency] ||
-            CURRENCIES.EUR;
+        const config = CURRENCIES[currency];
 
         return (
             new Intl.NumberFormat(
@@ -118,7 +118,7 @@
             +
             " "
             +
-            config.symbol
+            (config?.symbol || String(currency || "Currency missing"))
         );
 
     }
@@ -275,6 +275,10 @@
         payment
     ) {
 
+        const amount = Number(payment.amount ?? payment.total ?? 0);
+        const status = String(payment.status || "requested").trim().toLowerCase().replace(/[\s-]+/g, "_");
+        const amountPaid = Number(payment.amountPaid ?? payment.amount_paid ?? payment.amount_received ?? (status === "paid" ? amount : 0)) || 0;
+
         return {
 
             id:
@@ -311,23 +315,16 @@
                 payment.enquiryReference ||
                 "Journey",
 
-            amount:
-                Number(
-                    payment.amount ??
-                    payment.total ??
-                    0
-                ),
+            amount,
+            amountPaid,
+            amountOutstanding: Math.max(0, amount - amountPaid),
 
             currency:
                 payment.currency ||
                 payment.primaryCurrency ||
-                "EUR",
+                "UNSPECIFIED",
 
-            status:
-                String(payment.status || "requested")
-                    .trim()
-                    .toLowerCase()
-                    .replace(/[\s-]+/g, "_"),
+            status,
 
             verificationStatus:
                 payment.verificationStatus ||
@@ -390,7 +387,7 @@
     function buildClientAccounts() {
 
         const payments =
-            getNormalisedPayments();
+            getNormalisedPayments().filter(payment => state.currency === "all" || payment.currency === state.currency);
 
         const clients =
             getClients();
@@ -514,38 +511,24 @@
                     .push(payment);
 
 
-                const currency =
-                    CURRENCIES[
-                        payment.currency
-                    ]
-                        ? payment.currency
-                        : "EUR";
+                if (!CURRENCIES[payment.currency]) return;
+                const currency = payment.currency;
 
 
-                if (
-                    payment.status ===
-                    "paid"
-                ) {
+                if (payment.amountPaid > 0) {
 
                     account
                         .totals[
                             currency
                         ]
                         .paid +=
-                        payment.amount;
+                        payment.amountPaid;
 
                 }
 
 
                 if (
-                    [
-                        "requested",
-                        "awaiting_verification",
-                        "viewed",
-                        "overdue"
-                    ].includes(
-                        payment.status
-                    )
+                    payment.status !== "cancelled" && payment.amountOutstanding > 0
                 ) {
 
                     account
@@ -553,7 +536,7 @@
                             currency
                         ]
                         .outstanding +=
-                        payment.amount;
+                        payment.amountOutstanding;
 
                 }
 
@@ -561,9 +544,10 @@
         );
 
 
-        return Object.values(
-            accounts
-        );
+        const accountRows = Object.values(accounts);
+        return state.currency === "all"
+            ? accountRows
+            : accountRows.filter(account => account.payments.length > 0);
 
     }
 
@@ -599,42 +583,28 @@
         payments.forEach(
             payment => {
 
-                const currency =
-                    CURRENCIES[
-                        payment.currency
-                    ]
-                        ? payment.currency
-                        : "EUR";
+                if (!CURRENCIES[payment.currency]) return;
+                const currency = payment.currency;
 
 
-                if (
-                    payment.status ===
-                    "paid"
-                ) {
+                if (payment.amountPaid > 0) {
 
                     totals[
                         currency
                     ].paid +=
-                        payment.amount;
+                        payment.amountPaid;
 
                 }
 
 
                 if (
-                    [
-                        "requested",
-                        "awaiting_verification",
-                        "viewed",
-                        "overdue"
-                    ].includes(
-                        payment.status
-                    )
+                    payment.status !== "cancelled" && payment.amountOutstanding > 0
                 ) {
 
                     totals[
                         currency
                     ].outstanding +=
-                        payment.amount;
+                        payment.amountOutstanding;
 
                 }
 
@@ -668,7 +638,8 @@
                         "requested",
                         "awaiting_verification",
                         "viewed",
-                        "overdue"
+                        "overdue",
+                        "partially_paid"
                     ].includes(
                         payment.status
                     )
@@ -828,6 +799,15 @@
 
                 </div>
 
+                <label class="lbc-finance-currency-filter">Currency
+                    <select id="lbc-finance-currency-filter" aria-label="Filter payment requests by currency">
+                        <option value="all">All currencies separately</option>
+                        <option value="GHS">GHS</option>
+                        <option value="EUR">EUR</option>
+                        <option value="USD">USD</option>
+                    </select>
+                </label>
+
 
                 <div>
 
@@ -866,6 +846,12 @@
                         </option>
 
                         <option
+                            value="partially_paid"
+                        >
+                            Partially paid
+                        </option>
+
+                        <option
                             value="overdue"
                         >
                             Overdue
@@ -898,7 +884,8 @@
                 .toLowerCase();
 
 
-        if (search) {
+        if (search && search.dataset.financeSearchBound !== "true") {
+            search.dataset.financeSearchBound = "true";
 
             accounts =
                 accounts.filter(
@@ -937,6 +924,10 @@
                             )
                 );
 
+        }
+
+        if (state.currency !== "all") {
+            accounts = accounts.filter(account => account.payments.some(payment => payment.currency === state.currency));
         }
 
 
@@ -1023,7 +1014,8 @@
                                                 "requested",
                                                 "awaiting_verification",
                                                 "viewed",
-                                                "overdue"
+                                                "overdue",
+                                                "partially_paid"
                                             ].includes(
                                                 payment.status
                                             )
@@ -1890,7 +1882,8 @@
         }
 
 
-        if (status) {
+        if (status && status.dataset.financeStatusBound !== "true") {
+            status.dataset.financeStatusBound = "true";
 
             status.value =
                 state.status;
@@ -1908,6 +1901,20 @@
                 }
             );
 
+        }
+
+        const currency = container.querySelector("#lbc-finance-currency-filter");
+        if (currency && currency.dataset.financeCurrencyBound !== "true") {
+            currency.dataset.financeCurrencyBound = "true";
+            currency.value = state.currency;
+            currency.addEventListener("change", event => {
+                state.currency = event.target.value;
+                renderTableOnly();
+                const summaryHost = state.activeContainer.querySelector(".lbc-finance-summary");
+                if (summaryHost) summaryHost.outerHTML = renderSummary(getNormalisedPayments().filter(payment => state.currency === "all" || payment.currency === state.currency));
+                const count = state.activeContainer.querySelector(".lbc-finance-section-heading span");
+                if (count) count.textContent = `${getFilteredAccounts().length} client(s)`;
+            });
         }
 
 
@@ -2007,7 +2014,7 @@
 
 
         const payments =
-            getNormalisedPayments();
+            getNormalisedPayments().filter(payment => state.currency === "all" || payment.currency === state.currency);
 
 
         const accounts =

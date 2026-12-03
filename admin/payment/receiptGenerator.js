@@ -1207,6 +1207,42 @@
         padding-right: 22px;
     }
 }
+
+/* Compact current receipt presentation; existing receipt records stay unchanged. */
+.lbc-receipt-preview.lbc-receipt-premium { max-width: 760px; border-color: #e7e1d7; border-radius: 12px; color: #262A28; font-family: "Open Sans", Arial, sans-serif; box-shadow: 0 8px 24px rgba(0,77,60,.08); }
+.lbc-receipt-premium .lbc-receipt-document-header { gap: 18px; padding: 18px 22px; background: #FFFDFA; border-color: #e7e1d7; }
+.lbc-receipt-premium .lbc-receipt-logo { width: 58px; max-width: 58px; }
+.lbc-receipt-premium .lbc-receipt-brand-name, .lbc-receipt-premium .lbc-receipt-number { color: #004D3C; }
+.lbc-receipt-premium .lbc-receipt-brand-name { font-family: Montserrat, Arial, sans-serif; font-size: 17px; }
+.lbc-receipt-premium .lbc-receipt-official-label { color: #006B54; margin-bottom: 5px; }
+.lbc-receipt-premium .lbc-receipt-section { padding: 13px 22px; border-color: #e7e1d7; }
+.lbc-receipt-premium .lbc-receipt-section-heading { margin-bottom: 8px; color: #006B54; }
+.lbc-receipt-premium .lbc-receipt-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 22px; }
+.lbc-receipt-premium .lbc-receipt-field { padding: 7px 0; border-color: #efede8; }
+.lbc-receipt-premium .lbc-receipt-field:nth-child(-n+3) { border-top: 0; padding-top: 0; }
+.lbc-receipt-premium .lbc-receipt-field span { margin-bottom: 3px; color: #65756f; }
+.lbc-receipt-premium .lbc-receipt-field strong { font-size: 13px; color: #262A28; }
+.lbc-receipt-premium .lbc-receipt-amount-panel { margin: 12px 22px; padding: 14px 18px; border-color: #dcebe4; background: #eef7f2; }
+.lbc-receipt-premium .lbc-receipt-amount-panel span { color: #006B54; }
+.lbc-receipt-premium .lbc-receipt-amount-panel strong { color: #004D3C; font-size: 24px; }
+.lbc-receipt-premium .lbc-receipt-description-box { padding: 10px 12px; border-color: #e7e1d7; background: #FCF7EF; }
+.lbc-receipt-premium .lbc-receipt-description-box p { font-size: 13px; line-height: 1.45; color: #262A28; }
+.lbc-receipt-premium .lbc-receipt-authentication { gap: 12px; margin: 0 22px; padding: 11px 0; border-color: #e7e1d7; }
+.lbc-receipt-premium .lbc-receipt-paid-stamp { min-width: 64px; height: 32px; border-color: #006B54; color: #006B54; }
+.lbc-receipt-premium .lbc-receipt-auth-copy strong { color: #004D3C; }
+.lbc-receipt-premium .lbc-receipt-electronic-notice { padding: 10px 22px 14px; }
+@media (max-width:680px) {
+    .lbc-receipt-premium .lbc-receipt-document-header { flex-direction: row; align-items: center; padding: 14px; }
+    .lbc-receipt-premium .lbc-receipt-document-meta { min-width: 0; text-align: right; }
+    .lbc-receipt-premium .lbc-receipt-section { padding: 11px 14px; }
+    .lbc-receipt-premium .lbc-receipt-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; }
+    .lbc-receipt-premium .lbc-receipt-field:nth-child(-n+3) { border-top: 1px solid #efede8; padding-top: 7px; }
+    .lbc-receipt-premium .lbc-receipt-field:nth-child(-n+2) { border-top: 0; padding-top: 0; }
+    .lbc-receipt-premium .lbc-receipt-amount-panel { flex-direction: row; align-items: center; margin: 10px 14px; padding: 12px; }
+    .lbc-receipt-premium .lbc-receipt-amount-panel strong { font-size: 21px; }
+    .lbc-receipt-premium .lbc-receipt-authentication { margin: 0 14px; }
+    .lbc-receipt-premium .lbc-receipt-electronic-notice { padding: 9px 14px 12px; }
+}
 `;
 
         document.head.appendChild(
@@ -1395,30 +1431,6 @@
                         <div class="
                             lbc-receipt-field
                         ">
-                            <span>Journey</span>
-                            <strong>
-                                ${escapeHTML(
-                                    receipt.transactionTitle ||
-                                    "—"
-                                )}
-                            </strong>
-                        </div>
-
-                        <div class="
-                            lbc-receipt-field
-                        ">
-                            <span>Destination</span>
-                            <strong>
-                                ${escapeHTML(
-                                    receipt.destination ||
-                                    "—"
-                                )}
-                            </strong>
-                        </div>
-
-                        <div class="
-                            lbc-receipt-field
-                        ">
                             <span>Payment Date</span>
                             <strong>
                                 ${escapeHTML(
@@ -1468,14 +1480,6 @@
 
                     </div>
 
-                </div>
-
-                <div class="lbc-receipt-section">
-                    <div class="lbc-receipt-section-heading">FEE BREAKDOWN</div>
-                    <div class="lbc-receipt-grid">
-                        <div class="lbc-receipt-field"><span>Standard fee</span><strong>${escapeHTML(formatAmount(receipt.standardAmount ?? receipt.amount, receipt.currency))}</strong></div>
-                        <div class="lbc-receipt-field"><span>Discount</span><strong>${escapeHTML(formatAmount(receipt.discountAmount ?? 0, receipt.currency))}</strong></div>
-                    </div>
                 </div>
 
                 <div class="
@@ -1816,16 +1820,6 @@
                                 <strong>
                                     ${escapeHTML(
                                         request.clientName ||
-                                        "—"
-                                    )}
-                                </strong>
-                            </div>
-
-                            <div>
-                                <span>Journey</span>
-                                <strong>
-                                    ${escapeHTML(
-                                        request.transactionTitle ||
                                         "—"
                                     )}
                                 </strong>
