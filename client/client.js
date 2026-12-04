@@ -463,7 +463,7 @@ const CLIENT_VIEW_CONFIG = {
 
     journeys: {
         title:
-            "My Journeys"
+            "My Journey"
     },
 
     documents: {
@@ -478,12 +478,12 @@ const CLIENT_VIEW_CONFIG = {
 
     messages: {
         title:
-            "Messages"
+            "Messages & Requests"
     },
 
     payments: {
     title:
-        "Finance"
+        "My Payments"
 },
 
     assessment: {
@@ -537,10 +537,32 @@ function initialiseClientPortal() {
         "overview"
     );
 
+    const journeyCard = document.getElementById("dashboard-journey-card");
+    if (journeyCard && journeyCard.dataset.selectionBound !== "true") {
+        journeyCard.dataset.selectionBound = "true";
+        journeyCard.addEventListener("click", event => {
+            const link = event.target.closest("[data-view-link]");
+            if (!link || !journeyCard.contains(link)) return;
+            event.preventDefault();
+            showView(link.dataset.viewLink);
+        });
+        journeyCard.addEventListener("change", event => {
+            if (event.target.matches("#dashboard-journey-select")) {
+                selectedDashboardJourneyId = event.target.value || null;
+                renderDashboard();
+            }
+        });
+    }
+
+    if (window.LORDBLESS_CLIENT_ASSESSMENT?.refreshSummary) {
+        void window.LORDBLESS_CLIENT_ASSESSMENT.refreshSummary().then(renderDashboard);
+    }
+
 }
 
 
 let clientPortalInitialised = false;
+let selectedDashboardJourneyId = null;
 let clientAuthLookupUserId = null;
 let clientAuthResolvedUserId = null;
 let clientJourneyLoadError = "";
@@ -548,7 +570,6 @@ let clientDocumentLoadError = "";
 let clientDocumentRequirementLoadError = "";
 let clientDocumentViewRequestKey = "";
 let clientDocumentViewRequestPromise = null;
-let clientApplicationJourneyId = null;
 
 
 function applyAuthenticatedClientRecord(client, registeredEmail = "") {
@@ -658,7 +679,6 @@ async function loadAuthenticatedClientJourneys(clientId) {
         journeys.find(journey => journey.statusMismatch && journey.stage !== "completed")?.id ||
         journeys[0]?.id ||
         null;
-    clientApplicationJourneyId = LORDBLESS_CLIENT_ACCOUNT.currentTransactionId;
 
 }
 
@@ -1210,7 +1230,12 @@ function renderClientOnboardingPanel() {
     if (!panel) return;
 
     const onboarding = getClientOnboardingPaymentState();
-    const name = escapeHTML(LORDBLESS_CLIENT_ACCOUNT.fullName || "Client");
+    if (onboarding.state === "full") {
+        panel.hidden = true;
+        panel.innerHTML = "";
+        updateClientPortalGate();
+        return;
+    }
     const request = onboarding.request;
     const amount = formatOnboardingAmount(request);
     const notice = clientOnboardingNotice
@@ -1222,18 +1247,9 @@ function renderClientOnboardingPanel() {
             ? `<p>Finance has not issued a shared payment request yet. It will appear in Finance when available.</p>`
             : "";
 
-    if (onboarding.state === "full") {
+    if (onboarding.state === "awaiting_verification") {
         panel.innerHTML = `
-            <p class="portal-eyebrow">CLIENT PORTAL ACTIVATED</p>
-            <h2>WELCOME, ${name}</h2>
-            <span class="client-onboarding-status">CLIENT PORTAL ACTIVATED</span>
-            <p>Your LORDBLESS CONSULTANCY Client Portal access is active.</p>
-            ${notice}
-        `;
-    } else if (onboarding.state === "awaiting_verification") {
-        panel.innerHTML = `
-            <p class="portal-eyebrow">WELCOME TO LORDBLESS CONSULTANCY</p>
-            <h2>Welcome, ${name}</h2>
+            <p class="portal-eyebrow">ACCOUNT SETUP</p>
             <span class="client-onboarding-status">PAYMENT AWAITING VERIFICATION</span>
             <h3>Initial Assessment &amp; 30-Minute Consultation</h3>
             <p>Amount payable: ${escapeHTML(amount)}</p>
@@ -1246,8 +1262,7 @@ function renderClientOnboardingPanel() {
             : "INITIAL ASSESSMENT & CONSULTATION PENDING";
 
         panel.innerHTML = `
-            <p class="portal-eyebrow">WELCOME TO LORDBLESS CONSULTANCY</p>
-            <h2>Welcome, ${name}</h2>
+            <p class="portal-eyebrow">ACCOUNT SETUP</p>
             <span class="client-onboarding-status">${status}</span>
             <h3>Initial Assessment &amp; 30-Minute Consultation</h3>
             <p><strong>Amount payable:</strong> ${request ? escapeHTML(amount) : "GHS 1,000.00"}</p>
@@ -1269,11 +1284,6 @@ function renderClientOnboardingPanel() {
 
 function updateClientPortalGate() {
     const fullAccess = isClientFullPortalActivated();
-    const summary = document.querySelector("#view-overview .summary-grid");
-    const journeySummary = document.querySelector("#view-overview .dashboard-section");
-
-    if (summary) summary.hidden = !fullAccess;
-    if (journeySummary) journeySummary.hidden = !fullAccess;
 
     document.querySelectorAll('.client-nav-item[data-view="journeys"], .client-nav-item[data-view="documents"], .client-nav-item[data-view="applications"]')
         .forEach(button => {
@@ -1316,7 +1326,7 @@ function initialiseClientOnboarding() {
     const refresh = () => {
         renderClientOnboardingPanel();
         if (window.LORDBLESS_CLIENT_ASSESSMENT?.refreshSummary) {
-            void window.LORDBLESS_CLIENT_ASSESSMENT.refreshSummary();
+            void window.LORDBLESS_CLIENT_ASSESSMENT.refreshSummary().then(renderDashboard);
         }
         if (document.getElementById("view-payments")?.classList.contains("active")) {
             renderClientFinance();
@@ -1344,7 +1354,7 @@ function initialiseClientOnboarding() {
         renderClientOnboardingPanel();
         renderClientFinance();
         if (window.LORDBLESS_CLIENT_ASSESSMENT?.refreshSummary) {
-            void window.LORDBLESS_CLIENT_ASSESSMENT.refreshSummary();
+            void window.LORDBLESS_CLIENT_ASSESSMENT.refreshSummary().then(renderDashboard);
         }
     });
 }
@@ -1436,13 +1446,12 @@ async function handleClientPortalSession(session) {
         } else {
             LORDBLESS_CLIENT_ACCOUNT.transactions = [];
             LORDBLESS_CLIENT_ACCOUNT.currentTransactionId = null;
-            clientApplicationJourneyId = null;
             LORDBLESS_CLIENT_ACCOUNT.documents = [];
         }
         clientAuthResolvedUserId = session.user.id;
         updateClientMessageBadge();
         if (window.LORDBLESS_CLIENT_ASSESSMENT?.refreshSummary) {
-            void window.LORDBLESS_CLIENT_ASSESSMENT.refreshSummary();
+            void window.LORDBLESS_CLIENT_ASSESSMENT.refreshSummary().then(renderDashboard);
         }
 
         const clientApp =
@@ -1659,7 +1668,16 @@ function populateClientIdentity() {
             closed: "Closed"
         })[clientAccountAccessStatus] || "Unavailable"
     );
-
+    const accountStatusElement = document.getElementById("profile-account-status");
+    if (accountStatusElement) {
+        accountStatusElement.dataset.statusCategory = clientAccountAccessStatus === "active"
+            ? "success"
+            : ["activation_required", "invited"].includes(clientAccountAccessStatus)
+                ? "warning"
+                : ["suspended", "revoked"].includes(clientAccountAccessStatus)
+                    ? "error"
+                    : "unavailable";
+    }
     setText(
         "profile-passport",
         LORDBLESS_CLIENT_ACCOUNT.passportNumber
@@ -1686,6 +1704,26 @@ function populateClientIdentity() {
 
 
 function initialiseClientSettingsForms() {
+
+    const copyClientIdButton = document.querySelector("[data-copy-client-id]");
+    if (copyClientIdButton && copyClientIdButton.dataset.initialised !== "true") {
+        copyClientIdButton.dataset.initialised = "true";
+        copyClientIdButton.addEventListener("click", async () => {
+            const clientId = getClientDisplayId();
+            const feedback = document.querySelector("[data-copy-client-id-feedback]");
+            if (!clientId || clientId === "ID pending") {
+                if (feedback) feedback.textContent = "Your Client ID is not available yet.";
+                return;
+            }
+            try {
+                await navigator.clipboard.writeText(clientId);
+                if (feedback) feedback.textContent = "Client ID copied.";
+            } catch (error) {
+                console.warn("Unable to copy the Client ID:", error);
+                if (feedback) feedback.textContent = "Copy is unavailable in this browser. You can select and copy the ID above.";
+            }
+        });
+    }
 
     const profileForm = document.getElementById("client-profile-form");
     if (profileForm) {
@@ -1864,10 +1902,25 @@ function updatePassportProfileStatus() {
         return;
     }
 
+    const setPassportStatus = (label, category) => {
+        statusElement.textContent = label;
+        statusElement.dataset.statusCategory = category;
+    };
+
+    const issueDate = LORDBLESS_CLIENT_ACCOUNT.passportIssueDate;
+    const expiryDate = LORDBLESS_CLIENT_ACCOUNT.passportExpiryDate;
+    if (!LORDBLESS_CLIENT_ACCOUNT.passportNumber) {
+        setPassportStatus("Not provided", "unavailable");
+        return;
+    }
+    if (!expiryDate) {
+        setPassportStatus("Expiry date unavailable", "unavailable");
+        return;
+    }
 
     const expiryStatus =
         getExpiryStatus(
-            LORDBLESS_CLIENT_ACCOUNT.passportExpiryDate
+            expiryDate
         );
 
 
@@ -1875,8 +1928,7 @@ function updatePassportProfileStatus() {
         expiryStatus === "expired"
     ) {
 
-        statusElement.textContent =
-            "Expired";
+        setPassportStatus("Expired", "error");
 
         return;
     }
@@ -1886,8 +1938,7 @@ function updatePassportProfileStatus() {
         expiryStatus === "urgent"
     ) {
 
-        statusElement.textContent =
-            "Renewal required soon";
+        setPassportStatus("Renewal required soon", "warning");
 
         return;
     }
@@ -1897,15 +1948,13 @@ function updatePassportProfileStatus() {
         expiryStatus === "attention"
     ) {
 
-        statusElement.textContent =
-            "Renewal approaching";
+        setPassportStatus("Renewal approaching", "warning");
 
         return;
     }
 
 
-    statusElement.textContent =
-        "Valid";
+    setPassportStatus(issueDate ? "Not expired" : "Status not confirmed", issueDate ? "success" : "unavailable");
 
 }
 
@@ -1944,6 +1993,10 @@ function initialiseNavigation() {
         )
         .forEach(
             element => {
+
+                if (element.closest("#dashboard-journey-card")) {
+                    return;
+                }
 
                 const activate =
                     () => {
@@ -2049,6 +2102,11 @@ function showView(
             }
         );
 
+    document.querySelectorAll("#client-mobile-navigation [data-view]").forEach(button => {
+        if (button.dataset.view === viewName) button.setAttribute("aria-current", "page");
+        else button.removeAttribute("aria-current");
+    });
+
 
     setText(
         "view-title",
@@ -2080,11 +2138,6 @@ function showView(
         renderTransactionHistory();
 
     }
-
-    if (viewName === "applications") {
-        renderClientApplicationJourneyContext();
-    }
-
 
     if (
         viewName === "payments"
@@ -2218,15 +2271,11 @@ function getClientMessages() {
 function updateClientMessageBadge() {
 
     const badge = document.getElementById("messages-badge");
-
-    if (!badge) {
-        return;
-    }
-
     const unreadCount = getClientUnreadMessages().length;
-
-    badge.textContent = String(unreadCount);
-    badge.hidden = unreadCount === 0;
+    [badge, document.getElementById("topbar-messages-badge")].filter(Boolean).forEach(item => {
+        item.textContent = String(unreadCount);
+        item.hidden = unreadCount === 0;
+    });
 
 }
 
@@ -2242,11 +2291,25 @@ function renderClientMessages() {
 
     updateClientMessageBadge();
     const messages = getClientMessages();
-    const newMessages = getClientUnreadMessages();
-    const previouslyRead = messages.filter(message => message.read === true);
+    const actionableRequests = messages.filter(message =>
+        message.documentRequestNotification &&
+        ["requested", "viewed", "rejected"].includes(String(message.requestStatus || "").toLowerCase())
+    );
+    const actionableIds = new Set(actionableRequests.map(message => String(message.id)));
+    const newMessages = getClientUnreadMessages().filter(message => !actionableIds.has(String(message.id)));
+    const previouslyRead = messages.filter(message => message.read === true && !actionableIds.has(String(message.id)));
 
     container.innerHTML = `
         <div class="client-message-sections">
+            <section class="client-message-section" aria-labelledby="actionable-client-requests-heading">
+                <div class="client-message-section-heading">
+                    <h3 id="actionable-client-requests-heading">Action Required</h3>
+                    <span>${actionableRequests.length}</span>
+                </div>
+                ${actionableRequests.length
+                    ? `<div class="client-message-list">${actionableRequests.map(renderClientMessageCard).join("")}</div>`
+                    : '<p class="client-message-empty">You have no outstanding message requests.</p>'}
+            </section>
             <section class="client-message-section" aria-labelledby="new-client-messages-heading">
                 <div class="client-message-section-heading">
                     <h3 id="new-client-messages-heading">New Messages</h3>
@@ -2256,21 +2319,24 @@ function renderClientMessages() {
                     ? `<div class="client-message-list">${newMessages.map(renderClientMessageCard).join("")}</div>`
                     : '<p class="client-message-empty">You have no new messages.</p>'}
             </section>
-            <section class="client-message-section" aria-labelledby="read-client-messages-heading">
-                <div class="client-message-section-heading">
+            <details class="client-message-section client-message-history">
+                <summary class="client-message-section-heading">
                     <h3 id="read-client-messages-heading">Previously Read</h3>
                     <span>${previouslyRead.length}</span>
-                </div>
+                </summary>
                 ${previouslyRead.length
                     ? `<div class="client-message-list">${previouslyRead.map(renderClientMessageCard).join("")}</div>`
                     : '<p class="client-message-empty">Messages you read will remain here for reference.</p>'}
-            </section>
+            </details>
         </div>
     `;
 }
 
 
 function renderClientMessageCard(message) {
+    const fullMessage = String(message.message || "").trim();
+    const messageWords = fullMessage.split(/\s+/).filter(Boolean);
+    const preview = messageWords.slice(0, 22).join(" ") + (messageWords.length > 22 ? "…" : "");
     const appointmentState = message.appointmentNotification
         ? getClientAppointmentState(message)
         : null;
@@ -2297,7 +2363,8 @@ function renderClientMessageCard(message) {
                     <h3>${escapeHTML(message.title || "Notification")}</h3>
                     ${message.read === true ? "" : '<span class="client-message-unread-label">NEW</span>'}
                 </div>
-                <p>${escapeHTML(message.message || "")}</p>
+                <p class="client-message-preview">${escapeHTML(preview)}</p>
+                ${messageWords.length > 22 ? `<details class="client-message-full"><summary>Read full message</summary><p>${escapeHTML(fullMessage)}</p></details>` : ""}
                 <time datetime="${escapeHTML(message.createdAt || "")}">${escapeHTML(formatClientMessageDate(message.createdAt))}</time>
                 ${message.documentRequestNotification ? `
                     <div class="client-message-appointment">
@@ -2447,6 +2514,7 @@ function initialiseClientMessages() {
             if (!card || !container.contains(card)) {
                 return;
             }
+            if (event.target.closest("summary")) return;
 
             const message = getClientMessages().find(item => String(item.id) === String(card.dataset.messageId));
             const bridge = window.LORDBLESS_PAYMENT_BRIDGE;
@@ -2598,9 +2666,12 @@ function renderClientFinance() {
     }
 
 
-    window.LORDBLESS_CLIENT_FINANCE.render(
-        container,
-        {
+    window.LORDBLESS_CLIENT_FINANCE.render(container, getClientFinanceData());
+}
+
+
+function getClientFinanceData() {
+    return {
             client:
                 LORDBLESS_CLIENT_ACCOUNT,
 
@@ -2630,9 +2701,9 @@ payments:
         : [],
 
         receipts: getClientFinanceReceipts(),
-        servicePaymentError: window.LORDBLESS_CLIENT_SERVICE_PAYMENT_ERROR || ""
-    }
-);
+        servicePaymentError: window.LORDBLESS_CLIENT_SERVICE_PAYMENT_ERROR || "",
+        onboardingDataError: clientOnboardingDataError || ""
+    };
 }
 
 
@@ -2658,124 +2729,137 @@ function focusClientPaymentRequest() {
    ============================================================ */
 
 function renderDashboard() {
-
-    const transactions =
-        LORDBLESS_CLIENT_ACCOUNT.transactions || [];
-
-
-    const documents =
-        LORDBLESS_CLIENT_ACCOUNT.documents || [];
-
-
-    const active =
-        transactions.filter(
-            transaction => transaction.stage !== "completed" && (transaction.operationalStatus === "active" || transaction.statusMismatch)
-        );
-
-
-    const completed =
-        transactions.filter(
-            transaction =>
-                transaction.stage === "completed" || transaction.status === "cancelled"
-        );
-
-
-    setText(
-        "active-journey-count",
-        active.length
-    );
-
-
-    setText(
-        "completed-journey-count",
-        completed.length
-    );
-
-
-    setText(
-        "document-count",
-        clientDocumentLoadError ? "—" : getUploadedDocumentCount(documents)
-    );
-
-
-    setText(
-        "pending-actions-count",
-        clientDocumentLoadError ? "—" : getPendingActionCount()
-    );
-
-
+    renderDashboardJourneyCard();
     renderDocumentSummary();
 
+    const paymentSummary = window.LORDBLESS_CLIENT_FINANCE?.getDashboardSummary?.(getClientFinanceData());
+    const paymentTotal = document.getElementById("dashboard-payment-total");
+    const paymentCaption = document.getElementById("dashboard-payment-caption");
+    if (paymentTotal && paymentCaption) {
+        if (!paymentSummary?.available) {
+            paymentTotal.textContent = paymentSummary?.loading ? "Loading…" : "Unavailable";
+            paymentCaption.textContent = paymentSummary?.loading ? "Checking payment information" : "Payment details could not be loaded";
+        } else {
+            const balances = Object.entries(paymentSummary.totals || {});
+            paymentTotal.textContent = balances.length
+                ? balances.map(([currency, value]) => `${currency} ${window.LORDBLESS_CLIENT_FINANCE.formatAmount(value, currency)}`).join(" · ")
+                : "No balance due";
+            const details = [`${paymentSummary.requests} outstanding ${paymentSummary.requests === 1 ? "request" : "requests"}`];
+            if (paymentSummary.overdue) details.push(`${paymentSummary.overdue} overdue`);
+            if (paymentSummary.recentlyVerified) details.push(`${paymentSummary.recentlyVerified} recently verified`);
+            paymentCaption.textContent = details.join(" · ");
+        }
+    }
 
-    const current =
-        getCurrentTransaction();
+    const documentsTotal = document.getElementById("dashboard-documents-total");
+    const documentsCaption = document.getElementById("dashboard-documents-caption");
+    if (documentsTotal && documentsCaption) {
+        if (!isClientFullPortalActivated()) {
+            documentsTotal.textContent = "Access pending";
+            documentsCaption.textContent = "Available after payment verification";
+        } else if (clientDocumentLoadError) {
+            documentsTotal.textContent = "Unavailable";
+            documentsCaption.textContent = "Document information could not be loaded";
+        } else {
+            const requests = getOutstandingDocumentRequests().length;
+            const uploaded = getUploadedDocumentCount();
+            documentsTotal.textContent = requests ? `${requests} required` : "Up to date";
+            documentsCaption.textContent = `${uploaded} in your library | ${requests} for your account`;
+        }
+    }
 
+    const assessment = window.LORDBLESS_CLIENT_ASSESSMENT?.getDashboardSummary?.() || { state: "loading" };
+    setText("dashboard-assessment-total", assessment.state === "ready" || assessment.state === "empty"
+        ? assessment.label
+        : assessment.state === "unavailable" ? "Unavailable" : "Loading…");
+    setText("dashboard-assessment-caption", assessment.state === "ready"
+        ? assessment.detail
+        : assessment.state === "empty" ? assessment.detail
+            : assessment.state === "unavailable" ? "Assessment status could not be loaded" : "Checking assessment status");
+
+    const unreadCount = getClientUnreadMessages().length;
+    setText("dashboard-messages-total", unreadCount ? `${unreadCount} unread` : "Up to date");
+    setText("dashboard-messages-caption", unreadCount ? "View your new correspondence" : "No unread messages");
+}
+
+
+function renderDashboardJourneyCard() {
+    const host = document.getElementById("dashboard-journey-card");
+    if (!host) return;
+
+    const transactions = Array.isArray(LORDBLESS_CLIENT_ACCOUNT.transactions) ? LORDBLESS_CLIENT_ACCOUNT.transactions : [];
+    const current = transactions.find(item => String(item.id) === String(selectedDashboardJourneyId))
+        || getCurrentTransaction()
+        || transactions.find(item => item.operationalStatus === "active" && item.stage !== "completed")
+        || transactions[0];
 
     if (!current) {
-        const currentJourneyCard = document.getElementById(
-            "current-journey-card"
-        );
-        if (currentJourneyCard) {
-            currentJourneyCard.innerHTML = `
-                <div class="empty-state-card">
-                    <h3>${clientJourneyLoadError ? "Journeys are temporarily unavailable" : "No journey assigned yet"}</h3>
-                    <p>${clientJourneyLoadError
-                        ? "Please refresh this page or contact support if the problem continues."
-                        : "Your LORDBLESS CONSULTANCY Team will add your journey here when your service or case is determined."}</p>
-                </div>
-            `;
-        }
+        const heading = clientJourneyLoadError ? "Your journey is temporarily unavailable"
+            : isClientFullPortalActivated() ? "Your journey will appear here" : "Your journey starts here";
+        const message = clientJourneyLoadError ? "Please refresh this page or contact support if the problem continues."
+            : isClientFullPortalActivated()
+                ? "Your LORDBLESS team will add your journey here when your service or case is determined."
+                : "Your journey details will appear after your Initial Assessment & 30-Minute Consultation payment is verified.";
+        host.innerHTML = `<div class="dashboard-journey-empty"><div><p class="portal-eyebrow">YOUR LORDBLESS JOURNEY</p><h2>${escapeHTML(heading)}</h2><p>${escapeHTML(message)}</p></div>${!isClientFullPortalActivated() ? '<button type="button" class="dashboard-journey-action" data-view-link="payments">View payment details <span aria-hidden="true">→</span></button>' : ""}</div>`;
         return;
     }
 
+    const stageModel = window.LORDBLESS_JOURNEY_STATE;
+    const stage = stageModel.stageLabel(current.stage);
+    const completed = current.stage === "completed";
+    const onHold = current.operationalStatus === "on_hold" && !completed;
+    const status = current.statusMismatch ? "Status needs review"
+        : completed ? stageModel.operationalStatusLabel("completed")
+            : stageModel.operationalStatusLabel(current.operationalStatus);
+    const destination = current.destination || "International journey";
+    const presentation = getDashboardDestinationPresentation(destination);
+    const journeyOptions = transactions.length > 1
+        ? `<label class="dashboard-journey-select-label" for="dashboard-journey-select">Choose journey<select id="dashboard-journey-select">${transactions.map(item => `<option value="${escapeHTML(item.id)}" ${String(item.id) === String(current.id) ? "selected" : ""}>${escapeHTML(item.title || item.destination || "Journey")}</option>`).join("")}</select></label>`
+        : "";
+    const notice = current.statusMismatch ? "Your journey status is being reviewed by the team."
+        : onHold ? "This journey is currently on hold. Your current stage is preserved."
+            : "";
+    const journeyDocumentAction = getJourneyDocumentAction(current);
 
-    setText(
-        "overview-journey-title",
-        current.title
-    );
-
-
-    setText(
-        "overview-journey-service",
-        current.service
-    );
-
-
-    setText(
-        "overview-journey-destination",
-        current.destination
-    );
-
-
-    const isCompleted = current.stage === "completed";
-    const isOnHold = current.operationalStatus === "on_hold" && !isCompleted;
-    const journeyState = window.LORDBLESS_JOURNEY_STATE;
-    const currentStatusLabel = current.statusMismatch
-        ? "Status needs review"
-        : isCompleted
-        ? journeyState.operationalStatusLabel("completed")
-        : journeyState.operationalStatusLabel(current.operationalStatus);
-    const heading = document.getElementById("overview-journey-heading");
-    if (heading) {
-        heading.textContent = isCompleted ? "Your Completed Journey" : isOnHold ? "Your Journey On Hold" : "Your Active Journey";
-    }
-    setText("overview-journey-status", currentStatusLabel);
-    const statusBadge = document.getElementById("overview-journey-status");
-    if (statusBadge) {
-        statusBadge.classList.toggle("on-hold", isOnHold);
-        statusBadge.classList.toggle("completed", isCompleted);
-        statusBadge.classList.toggle("progress", !isCompleted && !isOnHold);
-    }
-
-    setText("overview-journey-stage", journeyState.stageLabel(current.stage));
-
-    const onHoldNotice = document.getElementById("overview-journey-on-hold");
-    if (onHoldNotice) onHoldNotice.hidden = !isOnHold;
-    const overviewStatusNotice = document.getElementById("overview-journey-status-review");
-    if (overviewStatusNotice) overviewStatusNotice.hidden = !current.statusMismatch;
-
+    host.innerHTML = `<article class="dashboard-journey-feature ${completed ? "is-completed" : ""} ${onHold ? "is-on-hold" : ""}"><div class="dashboard-journey-copy"><div class="dashboard-journey-kicker"><span class="journey-layer-icon" aria-hidden="true">▱</span><p class="portal-eyebrow">YOUR ${completed ? "COMPLETED" : "ACTIVE"} JOURNEY</p></div><div class="dashboard-journey-heading-row"><div><h2>${escapeHTML(current.title || destination)}</h2><p>${escapeHTML(current.service || "LORDBLESS CONSULTANCY")}</p></div><span class="dashboard-journey-status">${escapeHTML(status)}</span></div><div class="dashboard-journey-stage"><span>Current stage</span><strong>${escapeHTML(stage)}</strong>${notice ? `<small>${escapeHTML(notice)}</small>` : ""}</div>${journeyDocumentAction ? `<div class="journey-client-action"><strong>Action required</strong><p>${escapeHTML(journeyDocumentAction.label)}</p><button type="button" class="dashboard-journey-action" data-view-link="documents">View document request</button></div>` : ""}<div class="dashboard-journey-controls">${journeyOptions}<button type="button" class="dashboard-journey-action" data-view-link="journeys">View journey <span aria-hidden="true">→</span></button></div></div><div class="dashboard-journey-image" role="img" aria-label="${escapeHTML(`${destination} journey`)}" style="--journey-image:url('${escapeHTML(presentation.image)}')">${presentation.flag ? `<img class="dashboard-journey-flag" src="${escapeHTML(presentation.flag)}" alt="${escapeHTML(`${destination} flag`)}">` : '<span class="dashboard-journey-globe" aria-hidden="true">◎</span>'}<span>${escapeHTML(destination)}</span></div></article>`;
 }
 
+function getJourneyDocumentAction(transaction) {
+    if (clientDocumentLoadError) return null;
+    const enquiryId = transaction?.enquiryId || transaction?.enquiry_id;
+    if (!enquiryId) return null;
+    const request = (LORDBLESS_CLIENT_ACCOUNT.documentRequests || []).find(item =>
+        String(item.enquiryId || item.enquiry_id || "") === String(enquiryId) &&
+        ["requested", "viewed", "rejected"].includes(String(item.status || "").toLowerCase())
+    );
+    if (!request) return null;
+    const name = request.documentName || request.document_name || request.title || request.name || "requested document";
+    return { label: `${String(request.status).toLowerCase() === "rejected" ? "Replace" : "Upload"} ${name}` };
+}
+
+
+function getDashboardDestinationPresentation(destination) {
+    const country = String(destination || "").toLowerCase();
+    const destinations = [
+        { match: /germany|deutschland/, flag: "../images/flags/germany.svg", image: "../images/Tourism/europe-germany-saarschleife.jpg" },
+        { match: /canada/, flag: "../images/flags/canada.svg", image: "../images/service-images/education-campus-canada.jpg" },
+        { match: /china/, flag: "../images/flags/china.svg", image: "../images/Tourism/tourism-china-shanghai.jpg" },
+        { match: /united states|\busa\b|\bus\b/, flag: "../images/flags/united-states.svg", image: "../images/service-images/education-campus-usa.jpg" },
+        { match: /france/, flag: "../images/flags/france.svg", image: "../images/Tourism/europe-france-paris.jpg" },
+        { match: /belgium/, flag: "../images/flags/belgium.svg", image: "../images/Tourism/europe-belgium-grand-place.jpg" },
+        { match: /luxembourg/, flag: "../images/flags/luxembourg.svg", image: "../images/Tourism/europe-luxembourg-old-town.jpg" },
+        { match: /netherlands|holland/, flag: "../images/flags/netherlands.svg", image: "../images/Tourism/europe-netherlands-canal-cruise.jpg" },
+        { match: /poland/, flag: "../images/flags/poland.svg", image: "../images/service-images/education-campus-poland.jpg" },
+        { match: /romania/, flag: "../images/flags/romania.svg", image: "../images/service-images/education-campus-romania.jpg" },
+        { match: /serbia/, flag: "../images/flags/serbia.svg", image: "../images/service-images/education-campus-serbia.jpg" },
+        { match: /united kingdom|great britain|\buk\b/, flag: "", image: "../images/service-images/education-hero.webp" },
+        { match: /australia/, flag: "", image: "../images/service-images/education-hero.webp" }
+    ];
+    const match = destinations.find(item => item.match.test(country));
+    if (match) return match;
+
+    return { flag: "", image: "../images/service-images/education-hero.webp" };
+}
 
 /* ============================================================
    DOCUMENT SUMMARY
@@ -2994,7 +3078,15 @@ function renderTransactionHistory() {
     }
 
 
-    container.innerHTML = transactions.map(createTransactionCard).join("");
+    const activeTransactions = transactions.filter(item => item.stage !== "completed");
+    const selectedActiveIndex = activeTransactions.findIndex(item => String(item.id) === String(LORDBLESS_CLIENT_ACCOUNT.currentTransactionId));
+    if (selectedActiveIndex > 0) activeTransactions.unshift(activeTransactions.splice(selectedActiveIndex, 1)[0]);
+    const completedTransactions = transactions.filter(item => item.stage === "completed");
+    container.innerHTML = `${activeTransactions.map(createTransactionCard).join("")}${completedTransactions.length ? `
+        <details class="completed-journeys-disclosure">
+            <summary>Completed journeys <span>${completedTransactions.length}</span></summary>
+            <div class="completed-journeys-list">${completedTransactions.map(createTransactionCard).join("")}</div>
+        </details>` : ""}`;
 
 
     container
@@ -3018,6 +3110,10 @@ function renderTransactionHistory() {
             }
         );
 
+    container.querySelectorAll('[data-journey-action="documents"]').forEach(button => {
+        button.addEventListener("click", () => showView("documents"));
+    });
+
 }
 
 
@@ -3029,55 +3125,53 @@ function createTransactionCard(transaction) {
     const isCurrent = transaction.id === LORDBLESS_CLIENT_ACCOUNT.currentTransactionId;
     const status = transaction.operationalStatus;
     const isCompleted = transaction.stage === "completed";
-    const statusClass = transaction.operationalStatus === "on_hold" && !isCompleted
-        ? "on-hold"
-        : isCompleted ? "completed" : "progress";
-    const serviceInitial = getServiceInitial(transaction.services?.[0]);
+    const statusClass = status === "on_hold" && !isCompleted ? "on-hold" : isCompleted ? "completed" : "progress";
     const journeyState = window.LORDBLESS_JOURNEY_STATE;
     const statusLabel = transaction.statusMismatch
         ? "Status needs review"
         : isCompleted
-        ? journeyState.operationalStatusLabel("completed")
-        : journeyState.operationalStatusLabel(status);
+            ? journeyState.operationalStatusLabel("completed")
+            : journeyState.operationalStatusLabel(status);
+    const destinationPresentation = getDashboardDestinationPresentation(transaction.destination || "");
+    const destinationFlag = destinationPresentation.flag
+        ? `<img class="journey-card-flag" src="${escapeHTML(destinationPresentation.flag)}" alt="${escapeHTML(transaction.destination || "Destination")} flag">`
+        : "";
+    const clientAction = transaction.clientAction || transaction.client_action || transaction.nextClientAction || transaction.next_client_action;
+    const documentAction = getJourneyDocumentAction(transaction);
+    const title = transaction.title || transaction.destination || "Client journey";
+    const destination = transaction.destination || "Destination not recorded";
+    const stage = journeyState.stageLabel(transaction.stage);
 
     return `
         <article class="transaction-card ${isCurrent ? "current" : ""} ${isCompleted ? "completed" : ""}">
-            <div class="transaction-icon">${escapeHTML(serviceInitial)}</div>
             <div class="transaction-main">
                 <div class="transaction-top">
-                    <div>
-                        <h3>${escapeHTML(transaction.title)}</h3>
-                    </div>
+                    <h3>${destinationFlag}<span>${escapeHTML(title)}</span></h3>
                     <span class="transaction-status ${statusClass}">${escapeHTML(statusLabel)}</span>
                 </div>
                 <div class="transaction-meta">
-                    <span>${escapeHTML(transaction.service)}</span>
-                    <span>${escapeHTML(transaction.destination)}</span>
-                    <span>Your LORDBLESS CONSULTANCY Team</span>
-                    <span>Updated ${formatDate(transaction.updated)}</span>
+                    <span>${escapeHTML(transaction.service || "Service not specified")}</span>
+                    <span>${escapeHTML(destination)}</span>
                 </div>
-                <div class="transaction-progress-summary">
-                    ${isCompleted ? "" : `<strong>Current stage: ${escapeHTML(journeyState.stageLabel(transaction.stage))}</strong>`}
-                    ${status === "on_hold" && !isCompleted ? "<p>This journey is currently on hold. Your stage is preserved.</p>" : ""}
-                    ${transaction.statusMismatch ? "<p role=\"status\">The recorded stage and operational status do not match. Your team will review this journey status.</p>" : ""}
-                    ${renderJourneyStageTimeline(transaction, journeyState)}
-                </div>
+                <div class="transaction-stage-summary"><span>Current stage</span><strong>${escapeHTML(stage)}</strong></div>
+                ${clientAction && !isCompleted ? `<div class="journey-client-action"><strong>Action required</strong><p>${escapeHTML(clientAction)}</p></div>` : documentAction && !isCompleted ? `<div class="journey-client-action"><strong>Action required</strong><p>${escapeHTML(documentAction.label)}</p><button type="button" class="secondary-button" data-journey-action="documents">View document request</button></div>` : ""}
+                ${status === "on_hold" && !isCompleted ? '<p class="journey-status-note">This journey is currently on hold. Your stage is preserved.</p>' : ""}
+                ${transaction.statusMismatch ? '<p class="journey-status-note" role="status">Your team is reviewing a mismatch in the recorded journey status.</p>' : ""}
+                <details class="journey-milestones-disclosure"><summary>${isCompleted ? "View journey stages" : "View all journey stages"}</summary>${renderJourneyStageTimeline(transaction, journeyState)}</details>
                 <div class="transaction-footer">
-                    <button type="button" class="transaction-open-button" data-transaction-id="${escapeHTML(transaction.id)}">${isCurrent ? "Open Journey →" : "View Journey →"}</button>
+                    <span>Updated ${formatDate(transaction.updated)}</span>
+                    <button type="button" class="transaction-open-button" data-transaction-id="${escapeHTML(transaction.id)}">${isCurrent ? "Open Journey" : "View Journey"} <span aria-hidden="true">&rarr;</span></button>
                 </div>
             </div>
         </article>
     `;
 }
 
-
 function renderJourneyStageTimeline(transaction, journeyState) {
     const stages = journeyState.stages;
     const recordedIndex = stages.findIndex(stage => stage.value === transaction.stage);
     const completedJourney = transaction.stage === "completed";
     const currentIndex = Math.max(0, recordedIndex);
-    const position = currentIndex + 1;
-    const progress = (position / stages.length) * 100;
 
     return `
         <div class="journey-timeline" aria-label="Journey stage history">
@@ -3092,11 +3186,8 @@ function renderJourneyStageTimeline(transaction, journeyState) {
                 </div>
             ` : `
                 <div class="journey-timeline-summary">
-                    <span>Journey position</span>
-                    <strong>Stage ${position} of ${stages.length}</strong>
-                </div>
-                <div class="journey-timeline-track" role="progressbar" aria-label="Journey stage position" aria-valuemin="1" aria-valuemax="${stages.length}" aria-valuenow="${position}">
-                    <span style="width: ${progress}%"></span>
+                    <span>Recorded stage</span>
+                    <strong>${escapeHTML(journeyState.stageLabel(transaction.stage))}</strong>
                 </div>
             `}
             <ol class="journey-stage-timeline">
@@ -3130,51 +3221,6 @@ function renderJourneyStageTimeline(transaction, journeyState) {
             </ol>
         </div>
     `;
-}
-
-
-function renderClientApplicationJourneyContext() {
-
-    const view = document.getElementById("view-applications");
-    const introduction = view?.querySelector(".page-introduction");
-    if (!introduction) return;
-
-    let context = introduction.querySelector("[data-application-journey-context]");
-    if (!context) {
-        context = document.createElement("div");
-        context.dataset.applicationJourneyContext = "true";
-        introduction.appendChild(context);
-    }
-
-    const journeys = LORDBLESS_CLIENT_ACCOUNT.transactions || [];
-    if (!journeys.length) {
-        context.innerHTML = `<p>No journey has been assigned yet. Applications will be linked to a Journey when one is available.</p>`;
-        return;
-    }
-
-    if (!journeys.some(journey => journey.id === clientApplicationJourneyId)) {
-        clientApplicationJourneyId = journeys[0].id;
-    }
-
-    context.innerHTML = `
-        <label>
-            Application Journey
-            <select data-application-journey-select>
-                ${journeys.map(journey => `
-                    <option value="${escapeHTML(journey.id)}" ${journey.id === clientApplicationJourneyId ? "selected" : ""}>
-                        ${escapeHTML(journey.title || "Journey")}
-                    </option>
-                `).join("")}
-            </select>
-        </label>
-    `;
-    context.dataset.journeyId = clientApplicationJourneyId;
-
-    context.querySelector("[data-application-journey-select]")
-        ?.addEventListener("change", event => {
-            clientApplicationJourneyId = event.target.value;
-            context.dataset.journeyId = clientApplicationJourneyId;
-        });
 }
 
 
@@ -4578,6 +4624,7 @@ function initialiseMobileSidebar() {
                 "aria-expanded",
                 "true"
             );
+            document.getElementById("mobile-more-button")?.setAttribute("aria-expanded", "true");
 
         }
     );
@@ -4587,6 +4634,17 @@ function initialiseMobileSidebar() {
         "click",
         closeMobileSidebar
     );
+
+    const moreButton = document.getElementById("mobile-more-button");
+    if (moreButton) {
+        moreButton.addEventListener("click", () => {
+            if (sidebar.classList.contains("open")) {
+                closeMobileSidebar();
+            } else {
+                button.click();
+            }
+        });
+    }
 
 }
 
@@ -4641,6 +4699,9 @@ function closeMobileSidebar() {
         );
 
     }
+
+    const moreButton = document.getElementById("mobile-more-button");
+    if (moreButton) moreButton.setAttribute("aria-expanded", "false");
 
 }
 

@@ -34,6 +34,10 @@
     href="components/clientFinance.css"
 >
 
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Open+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
 </head>
 
 
@@ -81,18 +85,13 @@
             >
 
                 <img
-                    src="../images/service-images/lordbless-header-logo.png"
+                    src="../LORDBLESS_Brand_Assets/SVG/04_Reversed_Colour_Emblem_White_Wordmark.svg"
                     alt="LORDBLESS CONSULTANCY"
                     class="sidebar-logo"
                 >
 
             </a>
 
-        </div>
-
-
-        <div class="sidebar-portal-label">
-            CLIENT PORTAL
         </div>
 
 
@@ -112,7 +111,7 @@
                     data-view="overview"
                 >
 
-                    <span class="nav-icon">⌂</span>
+                    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/></svg></span>
 
                     <span>
                         Overview
@@ -121,17 +120,19 @@
                 </button>
 
 
-    <button
+                    <button type="button" class="client-nav-item" data-view="journeys">
+                    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="8" cy="5" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="19" r="2"/></svg></span>
+                    <span>My Journey</span>
+                </button>
+<button
     type="button"
     class="client-nav-item"
     data-view="payments"
 >
 
-    <span class="nav-icon">◌</span>
+    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg></span>
 
-    <span>
-        Finance
-    </span>
+                    <span>My Payments</span>
 
 </button>
 
@@ -140,7 +141,7 @@
                     class="client-nav-item"
                     data-view="assessment"
                 >
-                    <span class="nav-icon" aria-hidden="true">✓</span>
+                    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8v3h4v15H4V6h4zM8 13l3 3 5-6"/></svg></span>
                     <span>My Assessment</span>
                 </button>
 
@@ -150,7 +151,7 @@
                     data-view="documents"
                 >
 
-                    <span class="nav-icon">▣</span>
+                    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM8 7h8M8 11h8M8 15h5"/></svg></span>
 
                     <span>
                         My Documents
@@ -163,7 +164,7 @@
                     class="client-nav-item"
                     data-view="applications"
                 >
-                    <span class="nav-icon">▤</span>
+                    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM8 7h8M8 11h8M8 15h5"/><path d="m15 17 2 2 4-5"/></svg></span>
                     <span>Applications</span>
                 </button>
 
@@ -174,7 +175,7 @@
                     data-view="messages"
                 >
 
-                    <span class="nav-icon">□</span>
+                    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v12H9l-5 4z"/><path d="M8 10h.01M12 10h.01M16 10h.01"/></svg></span>
 
                     <span>
                         Messages &amp; Requests
@@ -208,7 +209,7 @@
                     data-view="profile"
                 >
 
-                    <span class="nav-icon">♙</span>
+                    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>
 
                     <span>
                         My Profile
@@ -223,7 +224,7 @@
                     data-view="support"
                 >
 
-                    <span class="nav-icon">?</span>
+                    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.5 1.5c-1.1 1.2-2.1 1.4-2.1 3M12 17.5h.01"/></svg></span>
 
                     <span>
                         Help & Support
@@ -257,19 +258,7 @@
             </div>
 
 
-            <button
-                type="button"
-                class="sign-out-button"
-                data-action="sign-out"
-            >
-
-                <span>
-                    ↪
-                </span>
-
-                Sign Out
-
-            </button>
+            <button type="button" class="sign-out-button" data-action="sign-out"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 17l5-5-5-5M15 12H3M21 3v18"/></svg></span>Sign Out</button>
 
         </div>
 
@@ -297,19 +286,14 @@
                     id="mobile-sidebar-button"
                     aria-label="Open client navigation"
                     aria-expanded="false"
-                >
-                    ☰
-                </button>
+                ><span></span><span></span><span></span></button>
+
+                <img class="mobile-topbar-logo" src="../LORDBLESS_Brand_Assets/PNG/02_Horizontal_No_Tagline.png" alt="LORDBLESS CONSULTANCY">
 
 
                 <div>
 
-                    <p
-                        class="topbar-eyebrow"
-                        id="topbar-eyebrow"
-                    >
-                        LORDBLESS CLIENT PORTAL
-                    </p>
+                    <p class="topbar-eyebrow" id="topbar-eyebrow">Client Portal</p>
 
                     <h1 id="view-title">
                         Overview
@@ -321,15 +305,7 @@
 
 
             <div class="topbar-right">
-
-                <div class="secure-indicator">
-
-                    <span class="secure-dot"></span>
-
-                    Secure Portal
-
-                </div>
-
+                <button type="button" class="topbar-message-button" data-view-link="messages" aria-label="Open messages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM4 6l8 7 8-7"/></svg><span class="topbar-message-badge" id="topbar-messages-badge" hidden>0</span></button>
 
                 <div class="topbar-client">
 
@@ -342,9 +318,6 @@
 
                         </strong>
 
-                        <span id="topbar-client-email">
-                        
-                        </span>
 
                     </div>
 
@@ -366,296 +339,61 @@
                  OVERVIEW VIEW
                  ================================================= -->
 
-            <section
-                class="portal-view active"
-                id="view-overview"
-                data-view-panel="overview"
-            >
-
-
-                <div class="welcome-panel">
-
-                    <div class="welcome-copy">
-
-                        <p class="portal-eyebrow">
-                            YOUR LORDBLESS ACCOUNT
-                        </p>
-
-                        <h2>
-                            Welcome back,
-                            <span id="client-name">
-                            
-                            </span>
-                        </h2>
-
-                        <p>
-                            Your LORDBLESS Client ID remains with
-                            you across every journey and service.
-                        </p>
-
+            <section class="portal-view active" id="view-overview" data-view-panel="overview">
+                <section class="dashboard-welcome" aria-labelledby="dashboard-welcome-title">
+                    <div>
+                        <h2 id="dashboard-welcome-title">Welcome back, <span id="client-name"></span></h2>
+                        <p>Your future. Our commitment.</p>
                     </div>
-
-
-                    <div class="welcome-client-card">
-
-                        <span>
-                            CLIENT ID
-                        </span>
-
-                        <strong id="client-id"></strong>
-
-                    <small id="client-email"></small>
-
+                    <div class="dashboard-client-identity">
+                        <span>Client ID: <strong id="client-id"></strong></span>
+                        <small id="client-email" hidden></small>
                     </div>
-
-                </div>
-
-                <section
-                    class="client-onboarding-panel"
-                    id="client-onboarding-panel"
-                    aria-live="polite"
-                    hidden
-                ></section>
-
-                <div id="client-assessment-overview-card"></div>
-
-
-                <!-- =============================================
-                     SUMMARY CARDS
-                     ============================================= -->
-
-                <div class="summary-grid">
-
-
-                    <!-- ACTIVE JOURNEY -->
-
-                    <article class="summary-card">
-
-                        <div class="summary-card-icon">
-                            ◇
-                        </div>
-
-                        <div class="summary-card-content">
-
-                            <span>
-                                ACTIVE JOURNEY
-                            </span>
-
-                            <strong id="active-journey-count">
-                                1
-                            </strong>
-
-                            <small>
-                                Currently in progress
-                            </small>
-
-                        </div>
-
-                    </article>
-
-
-                    <!-- COMPLETED -->
-
-                    <article class="summary-card">
-
-                        <div class="summary-card-icon">
-                            ✓
-                        </div>
-
-                        <div class="summary-card-content">
-
-                            <span>
-                                COMPLETED
-                            </span>
-
-                            <strong id="completed-journey-count">
-                                1
-                            </strong>
-
-                            <small>
-                                Previous journeys
-                            </small>
-
-                        </div>
-
-                    </article>
-
-
-                    <!-- DOCUMENTS -->
-
-                    <article class="summary-card">
-
-                        <div class="summary-card-icon">
-                            ▣
-                        </div>
-
-                        <div class="summary-card-content">
-
-                            <span>
-                                UPLOADED DOCUMENTS
-                            </span>
-
-                            <strong id="document-count">
-                                3
-                            </strong>
-
-                            <small>
-                                Uploaded documents
-                            </small>
-
-                        </div>
-
-                    </article>
-
-
-                    <!-- PENDING ACTIONS -->
-
-                    <article class="summary-card">
-
-                        <div class="summary-card-icon">
-                            #
-                        </div>
-
-                        <div class="summary-card-content">
-
-                            <span>
-                                PENDING ACTIONS
-                            </span>
-
-                            <strong id="pending-actions-count">
-                                1
-                            </strong>
-
-                            <small>
-                                Requires your attention
-                            </small>
-
-                        </div>
-
-                    </article>
-
-
-                </div>
-
-
-                <!-- =============================================
-                     CURRENT JOURNEY
-                     ============================================= -->
-
-                <section class="dashboard-section">
-
-                    <div class="section-heading">
-
-                        <div>
-
-                            <p class="portal-eyebrow">
-                                CURRENT JOURNEY
-                            </p>
-
-                            <h2 id="overview-journey-heading">
-                                Your Journey
-                            </h2>
-
-                        </div>
-
-                        <button
-                            type="button"
-                            class="text-button"
-                            data-view-link="journeys"
-                        >
-                            View All Journeys →
-                        </button>
-
-                    </div>
-
-
-                    <div
-                        class="current-journey-card"
-                        id="current-journey-card"
-                    >
-
-                        <div class="journey-card-header">
-
-                            <div class="journey-service-mark">
-                                C
-                            </div>
-
-                            <div class="journey-card-title">
-
-                                <h3 id="overview-journey-title">
-                                    Germany Career Journey
-                                </h3>
-
-                                <p>
-
-                                    <span id="overview-journey-service">
-                                        LORDBLESS GLOBAL CAREERS
-                                    </span>
-
-                                    <span class="meta-divider">
-                                        •
-                                    </span>
-
-                                    <span id="overview-journey-destination">
-                                        Germany
-                                    </span>
-
-                                </p>
-
-                            </div>
-
-
-                            <span
-                                class="status-pill progress"
-                                id="overview-journey-status"
-                            >
-                                Active
-                            </span>
-
-                        </div>
-
-
-                        <div class="journey-current-stage">
-                            <span>Current stage</span>
-                            <strong id="overview-journey-stage">Enquiry</strong>
-                        </div>
-                        <p id="overview-journey-on-hold" class="journey-on-hold-notice" hidden>
-                            This journey is currently on hold. Your current stage is preserved.
-                        </p>
-                        <p id="overview-journey-status-review" class="journey-on-hold-notice" hidden>
-                            The saved journey stage and operational status do not match. Your team will review this record.
-                        </p>
-
-
-                        <div class="journey-card-footer">
-
-                            <button
-                                type="button"
-                                class="primary-button"
-                                data-view-link="journeys"
-                            >
-                                View Journey
-                                →
-                            </button>
-
-                        </div>
-
-                    </div>
-
                 </section>
 
+                <section class="client-onboarding-panel" id="client-onboarding-panel" aria-live="polite" hidden></section>
+                <section class="dashboard-journey-card" id="dashboard-journey-card" aria-live="polite"></section>
 
+                <section class="dashboard-summary-grid" aria-label="Account summaries">
+                    <button type="button" class="dashboard-summary-card payment" data-view-link="payments">
+                        <span class="dashboard-summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 7v5c0 1.7 3.6 3 8 3 2 0 3.8-.3 5.2-.8M4 12v5c0 1.7 3.6 3 8 3 2 0 3.8-.3 5.2-.8M20 11v9M16.5 16.5H23"/></svg></span>
+                        <span class="dashboard-summary-copy"><strong>My Payments</strong><b id="dashboard-payment-total">Loading...</b><small id="dashboard-payment-caption">Checking payment information</small></span>
+                        <span class="dashboard-summary-arrow" aria-hidden="true">&#8250;</span>
+                    </button>
+                    <button type="button" class="dashboard-summary-card documents" data-view-link="documents">
+                        <span class="dashboard-summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3h14v18H5zM8 7h8M8 11h8M8 15h5"/></svg></span>
+                        <span class="dashboard-summary-copy"><strong>My Documents</strong><b id="dashboard-documents-total">Loading...</b><small id="dashboard-documents-caption">Checking document requests</small></span>
+                        <span class="dashboard-summary-arrow" aria-hidden="true">&#8250;</span>
+                    </button>
+                    <button type="button" class="dashboard-summary-card assessment" data-view-link="assessment">
+                        <span class="dashboard-summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 3h8v3h4v15H4V6h4zM8 13l3 3 5-6"/></svg></span>
+                        <span class="dashboard-summary-copy"><strong>My Assessment</strong><b id="dashboard-assessment-total">Loading...</b><small id="dashboard-assessment-caption">Checking assessment status</small></span>
+                        <span class="dashboard-summary-arrow" aria-hidden="true">&#8250;</span>
+                    </button>
+                    <button type="button" class="dashboard-summary-card messages" data-view-link="messages">
+                        <span class="dashboard-summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v12H9l-5 4z"/><path d="M8 10h.01M12 10h.01M16 10h.01"/></svg></span>
+                        <span class="dashboard-summary-copy"><strong>Messages</strong><b id="dashboard-messages-total">Loading...</b><small id="dashboard-messages-caption">Checking correspondence</small></span>
+                        <span class="dashboard-summary-arrow" aria-hidden="true">&#8250;</span>
+                    </button>
+                </section>
+
+                <button type="button" class="dashboard-support-link" data-view-link="support">
+                    <span class="support-link-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 13v-2a8 8 0 0 1 16 0v2M4 13v4a2 2 0 0 0 2 2h2v-7H6a2 2 0 0 0-2 1zM20 13v4a2 2 0 0 1-2 2h-2v-7h2a2 2 0 0 1 2 1zM15 20h-3"/></svg></span>
+                    <span><strong>We are here to support you</strong><small>Personal assistance throughout your journey.</small></span>
+                    <span class="dashboard-summary-arrow" aria-hidden="true">&#8250;</span>
+                </button>
             </section>
-
             <section
                 class="portal-view"
                 id="view-applications"
                 data-view-panel="applications"
             >
                 <div class="page-introduction">
-                    <p class="portal-eyebrow">APPLICATIONS</p>
-                    <h2>My Applications</h2>
-                    <p>Your applications will appear here after your consultation and journey assignment have been completed.</p>
+                    <h2>Applications</h2>
+                </div>
+                <div class="client-application-empty empty-state-card" role="status">
+                    <h3>No applications recorded yet</h3>
+                    <p>Your consultant will update this section when your application process begins.</p>
                 </div>
             </section>
 
@@ -672,18 +410,9 @@
 
                 <div class="page-introduction">
 
-                    <p class="portal-eyebrow">
-                        YOUR ACCOUNT
-                    </p>
-
                     <h2>
-                        My LORDBLESS Journeys
+                        My Journey
                     </h2>
-
-                    <p>
-                        Your Client ID connects all your current,
-                        previous and future transactions.
-                    </p>
 
                 </div>
 
@@ -716,19 +445,11 @@
 
                     <div>
 
-                        <p class="portal-eyebrow">
-                            DOCUMENT LIBRARY
-                        </p>
-
                         <h2>
                             My Documents
                         </h2>
 
-                        <p>
-                            Your permanent LORDBLESS document library.
-                            Approved documents can be reused across
-                            applicable journeys.
-                        </p>
+                        <p>Manage your document requests and approved library.</p>
 
                     </div>
 
@@ -739,135 +460,13 @@
                      DOCUMENT SUMMARY
                      ============================================= -->
 
-                <section
-                    class="document-summary-grid"
-                    aria-label="Document summary"
-                >
-
-
-                    <!-- TOTAL DOCUMENTS -->
-
-                    <article class="document-summary-card">
-
-                        <div class="document-summary-icon">
-                            ▣
-                        </div>
-
-                        <div class="document-summary-content">
-
-                            <span>
-                                UPLOADED DOCUMENTS
-                            </span>
-
-                            <strong id="documents-total-count">
-                                3
-                            </strong>
-
-                            <small>
-                                Uploaded and stored documents
-                            </small>
-
-                        </div>
-
-                    </article>
-
-
-                    <!-- OUTSTANDING REQUESTS -->
-
-                    <article class="document-summary-card">
-                        <div class="document-summary-icon">!</div>
-                        <div class="document-summary-content">
-                            <span>OUTSTANDING REQUESTS</span>
-                            <strong id="documents-request-count">0</strong>
-                            <small>Requested or viewed</small>
-                        </div>
-                    </article>
-
-
-                    <!-- APPROVED -->
-
-                    <article class="document-summary-card">
-
-                        <div class="document-summary-icon">
-                            ✓
-                        </div>
-
-                        <div class="document-summary-content">
-
-                            <span>
-                                APPROVED
-                            </span>
-
-                            <strong id="documents-approved-count">
-                                2
-                            </strong>
-
-                            <small>
-                                Ready for reuse
-                            </small>
-
-                        </div>
-
-                    </article>
-
-
-                    <!-- UNDER REVIEW -->
-
-                    <article class="document-summary-card">
-
-                        <div class="document-summary-icon">
-                            ◌
-                        </div>
-
-                        <div class="document-summary-content">
-
-                            <span>
-                                UNDER REVIEW
-                            </span>
-
-                            <strong id="documents-review-count">
-                                1
-                            </strong>
-
-                            <small>
-                                Awaiting review
-                            </small>
-
-                        </div>
-
-                    </article>
-
-
-                    <!-- ACTION REQUIRED -->
-
-                    <article
-                        class="document-summary-card document-summary-card-attention"
-                    >
-
-                        <div class="document-summary-icon">
-                            !
-                        </div>
-
-                        <div class="document-summary-content">
-
-                            <span>
-                                ACTION REQUIRED
-                            </span>
-
-                            <strong id="documents-action-count">
-                                0
-                            </strong>
-
-                            <small>
-                                Requires your attention
-                            </small>
-
-                        </div>
-
-                    </article>
-
-
-                </section>
+                <section class="document-summary-grid" aria-label="Account-wide document summary">
+    <article class="document-summary-card"><span>Uploaded</span><strong id="documents-total-count">0</strong></article>
+    <article class="document-summary-card"><span>Approved</span><strong id="documents-approved-count">0</strong></article>
+    <article class="document-summary-card"><span>Under review</span><strong id="documents-review-count">0</strong></article>
+    <article class="document-summary-card document-summary-card-attention"><span>Action required</span><strong id="documents-action-count">0</strong></article>
+    <p class="document-summary-scope">Account-wide totals · Open requests: <strong id="documents-request-count">0</strong></p>
+</section>
 
 
     <!-- =============================================
@@ -894,18 +493,11 @@
 
                 <div class="page-introduction">
 
-                    <p class="portal-eyebrow">
-                        COMMUNICATION
-                    </p>
-
                     <h2>
                         Messages & Requests
                     </h2>
 
-                    <p>
-                        Important requests and communication from
-                        LORDBLESS will appear here.
-                    </p>
+                    <p>Messages and actions from your consultant.</p>
 
                 </div>
 
@@ -975,18 +567,10 @@
 
                 <div class="page-introduction">
 
-                    <p class="portal-eyebrow">
-                        ACCOUNT
-                    </p>
-
                     <h2>
                         My Profile
                     </h2>
 
-                    <p>
-                        Your permanent client information is used
-                        across your LORDBLESS journeys.
-                    </p>
 
                 </div>
 
@@ -1024,7 +608,7 @@
                         <div class="profile-divider"></div>
 
 
-                        <div class="profile-details-grid">
+                        <div class="profile-details-grid profile-primary-details">
 
                             <div class="profile-detail">
 
@@ -1033,7 +617,6 @@
                                 </span>
 
                                 <strong id="profile-email">
-                                <span id="topbar-client-email"></span>
                                 </strong>
 
                             </div>
@@ -1052,30 +635,13 @@
                             </div>
 
 
-                            <div class="profile-detail">
-
-                                <span>
-                                    NATIONALITY
-                                </span>
-
-                                <strong id="profile-nationality">
-                                    Ghanaian
-                                </strong>
-
-                            </div>
-
-
-                            <div class="profile-detail">
-
-                                <span>
-                                    COUNTRY OF RESIDENCE
-                                </span>
-
-                                <strong id="profile-country">
-                                    Ghana
-                                </strong>
-
-                            </div>
+                            <details class="profile-secondary-disclosure">
+                                <summary>Additional personal information</summary>
+                                <div class="profile-details-grid">
+                                    <div class="profile-detail"><span>NATIONALITY</span><strong id="profile-nationality">Not provided</strong></div>
+                                    <div class="profile-detail"><span>COUNTRY OF RESIDENCE</span><strong id="profile-country">Not provided</strong></div>
+                                </div>
+                            </details>
 
                             <div class="profile-detail">
 
@@ -1090,7 +656,6 @@
                         <div class="profile-settings-divider"></div>
 
                         <div class="profile-section-title">
-                            <p class="portal-eyebrow">MY PROFILE</p>
                             <h3>Personal information</h3>
                             <p>Your registered email and permanent Client ID cannot be changed here.</p>
                             <button type="button" class="primary-button" data-profile-edit>Edit Profile</button>
@@ -1117,19 +682,15 @@
                          PASSPORT INFORMATION
                          ========================================= -->
 
-                    <section class="profile-card">
+                    <details class="profile-card client-passport-details">
 
-                        <div class="profile-section-title">
-
-                            <p class="portal-eyebrow">
-                                IDENTITY
-                            </p>
+                        <summary class="client-profile-disclosure-summary">
 
                             <h3>
                                 Passport Information
                             </h3>
 
-                        </div>
+                        </summary>
 
 
                         <div class="profile-details-grid">
@@ -1187,7 +748,7 @@
 
                         </div>
 
-                    </section>
+                    </details>
 
 
                 </div>
@@ -1220,106 +781,19 @@
                  SUPPORT VIEW
                  ================================================= -->
 
-            <section
-                class="portal-view"
-                id="view-support"
-                data-view-panel="support"
-            >
-
-                <div class="page-introduction">
-
-                    <p class="portal-eyebrow">
-                        LORDBLESS SUPPORT
-                    </p>
-
-                    <h2>
-                        Help & Support
-                    </h2>
-
-                    <p>
-                        Need assistance with your journey?
-                        Contact the LORDBLESS team.
-                    </p>
-
-                </div>
-
-
-                <div class="support-grid">
-
-
-                    <!-- WHATSAPP SUPPORT -->
-
-                    <article class="support-card">
-
-                        <div class="support-icon">
-                            W
-                        </div>
-
-                        <div>
-
-                            <span class="portal-eyebrow">
-                                WHATSAPP
-                            </span>
-
-                            <h3>
-                                Chat with LORDBLESS
-                            </h3>
-
-                            <p>
-                                Contact our team directly for
-                                questions about your journey.
-                            </p>
-
-                            <a
-                                href="https://wa.me/4915754780010"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                class="primary-button"
-                            >
-                                Open WhatsApp →
-                            </a>
-
-                        </div>
-
-                    </article>
-
-
-                    <!-- JOURNEY SUPPORT -->
-
-                    <article class="support-card">
-
-                        <div class="support-icon">
-                            ?
-                        </div>
-
-                        <div>
-
-                            <span class="portal-eyebrow">
-                                YOUR JOURNEY
-                            </span>
-
-                            <h3>
-                                Need clarification?
-                            </h3>
-
-                            <p>
-                                Your Client ID and transaction
-                                reference help us identify your
-                                journey quickly.
-                            </p>
-
-                            <strong id="support-client-id">
-                                Client ID unavailable
-                            </strong>
-
-                        </div>
-
-                    </article>
-
-
-                </div>
-
-            </section>
+            <section class="portal-view" id="view-support" data-view-panel="support">
+    <h2 class="support-page-title">Help &amp; Support</h2>
+    <div class="support-grid">
+        <article class="support-card">
+            <div class="support-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20.5 11.6a8.3 8.3 0 0 1-12.3 7.2L3 20l1.2-4.9a8.3 8.3 0 1 1 16.3-3.5z"/><path d="M8 8.2c.4 2.8 2.2 4.8 5.3 6.1l1.3-1.3 2.1 1c-.2 1.5-1.1 2.3-2.4 2.2-3.8-.4-7.5-4-7.8-7.4-.1-1.1.7-2 2.1-2.1l1 2.2z"/></svg></div>
+            <div><h3>Contact our team</h3><p>Get support with your journey.</p><a href="https://wa.me/4915754780010" target="_blank" rel="noopener noreferrer" class="primary-button">Chat on WhatsApp</a></div>
+        </article>
+        <article class="support-card">
+            <div class="support-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.5 1.5c-1.1 1.2-2.1 1.4-2.1 3M12 17.5h.01"/></svg></div>
+            <div><h3>Client reference</h3><p>Share this ID when contacting support.</p><strong id="support-client-id">Client ID unavailable</strong><button type="button" class="secondary-button" data-copy-client-id>Copy Client ID</button><p class="client-settings-message" data-copy-client-id-feedback role="status" aria-live="polite"></p></div>
+        </article>
+    </div>
+</section>
 
 
         </main>
@@ -1328,6 +802,13 @@
         <!-- =================================================
              FOOTER
              ================================================= -->
+
+        <nav class="client-mobile-navigation" id="client-mobile-navigation" aria-label="Quick navigation">
+            <button type="button" data-view="overview" aria-label="Overview"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/></svg></span><small>Home</small></button>
+            <button type="button" data-view="journeys" aria-label="My Journey"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="8" cy="5" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="19" r="2"/></svg></span><small>Journey</small></button>
+            <button type="button" data-view="payments" aria-label="My Payments"><span aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg></span><small>Payments</small></button>
+            <button type="button" id="mobile-more-button" aria-label="Open more navigation" aria-expanded="false"><span aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></span><small>More</small></button>
+        </nav>
 
         <footer class="client-footer">
 

@@ -1080,14 +1080,7 @@ function renderDocumentCentre(
             class="document-centre"
         >
 
-            <div class="document-section-heading">
-                <div>
-                    <p class="portal-eyebrow">CLIENT ID</p>
-                    <strong>${escapeDocumentHTML(client?.clientCode || client?.client_code || "ID pending")}</strong>
-                </div>
-            </div>
-
-            ${renderJourneyRequestsSection(
+            ${renderDocumentRequestGroups(
                 transaction,
                 requests,
                 documents,
@@ -1097,9 +1090,10 @@ function renderDocumentCentre(
             ${renderPathwayRequirementsSummary(requirements, documents)}
 
 
-            ${renderPermanentLibrarySection(
-                documents
-            )}
+            <details class="client-document-library-disclosure">
+                <summary>Approved documents and permanent library <span>${documents.length}</span></summary>
+                ${renderPermanentLibrarySection(documents)}
+            </details>
 
 
             ${renderUniversalUploadSection()}
@@ -1117,6 +1111,57 @@ function renderDocumentCentre(
         documents
     );
 
+}
+
+function renderDocumentRequestGroups(transaction, requests, documents, summary) {
+    const attentionStatuses = [
+        LORDBLESS_DOCUMENT_REQUEST_STATUS.REQUESTED,
+        LORDBLESS_DOCUMENT_REQUEST_STATUS.VIEWED,
+        LORDBLESS_DOCUMENT_REQUEST_STATUS.REJECTED,
+        LORDBLESS_DOCUMENT_REQUEST_STATUS.EXPIRED
+    ];
+    const reviewStatuses = [
+        LORDBLESS_DOCUMENT_REQUEST_STATUS.UPLOADED,
+        LORDBLESS_DOCUMENT_REQUEST_STATUS.UNDER_REVIEW
+    ];
+    const approvedStatuses = [
+        LORDBLESS_DOCUMENT_REQUEST_STATUS.APPROVED,
+        LORDBLESS_DOCUMENT_REQUEST_STATUS.WAIVED,
+        LORDBLESS_DOCUMENT_REQUEST_STATUS.CANCELLED
+    ];
+    const getByStatus = statuses => requests.filter(request =>
+        statuses.includes(getDocumentRequestStatus(request, documents))
+    );
+    const attention = getByStatus(attentionStatuses);
+    const underReview = getByStatus(reviewStatuses);
+    const completed = getByStatus(approvedStatuses);
+
+    const attentionSection = attention.length || !requests.length
+        ? renderJourneyRequestsSection(transaction, attention, documents, summary)
+        : `<section class="document-request-section document-empty-section"><p class="portal-eyebrow">DOCUMENTS REQUIRING ATTENTION</p><h3>No action required</h3><p>You have no document uploads awaiting action. Items under review and completed requests are available below.</p></section>`;
+    const reviewSection = renderDocumentRequestDisclosure(
+        "Documents under review", underReview, transaction, documents
+    );
+    const completedSection = renderDocumentRequestDisclosure(
+        "Approved and completed requests", completed, transaction, documents
+    );
+    return `${attentionSection}${reviewSection}${completedSection}`;
+}
+
+function renderDocumentRequestDisclosure(title, requests, transaction, documents) {
+    if (!requests.length) return "";
+    const journeyTitle = transaction?.title || transaction?.service || "Your documents";
+    return `
+        <details class="client-document-request-disclosure">
+            <summary>${escapeDocumentHTML(title)} <span>${requests.length}</span></summary>
+            <section class="document-request-section">
+                <div class="document-section-heading"><h3>${escapeDocumentHTML(journeyTitle)}</h3></div>
+                <div class="document-request-list">
+                    ${requests.map(request => renderDocumentRequestItem(request, documents)).join("")}
+                </div>
+            </section>
+        </details>
+    `;
 }
 
 
@@ -1450,7 +1495,7 @@ function renderDocumentRequestItem(
 
 
     let statusLabel =
-        "REQUESTED";
+        "Awaiting upload";
 
 
     let statusClass =
@@ -1466,7 +1511,7 @@ function renderDocumentRequestItem(
     ) {
 
         icon = "✓";
-        statusLabel = "APPROVED";
+        statusLabel = "Approved";
         statusClass = "approved";
 
     }
@@ -1478,7 +1523,7 @@ function renderDocumentRequestItem(
     ) {
 
         icon = "◌";
-        statusLabel = "UNDER REVIEW";
+        statusLabel = "Under review";
         statusClass = "reviewing";
 
     }
@@ -1490,7 +1535,7 @@ function renderDocumentRequestItem(
     ) {
 
         icon = "↑";
-        statusLabel = "SUBMITTED";
+        statusLabel = "Submitted";
         statusClass = "uploaded";
 
     }
@@ -1502,7 +1547,7 @@ function renderDocumentRequestItem(
     ) {
 
         icon = "!";
-        statusLabel = "VIEWED";
+        statusLabel = "Viewed by LORDBLESS";
         statusClass = "requested";
         action = `
             <button type="button" class="primary-button document-request-upload"
@@ -1520,7 +1565,7 @@ function renderDocumentRequestItem(
     ) {
 
         icon = "—";
-        statusLabel = "CANCELLED";
+        statusLabel = "No longer required";
         statusClass = "waived";
 
     }
@@ -1532,7 +1577,7 @@ function renderDocumentRequestItem(
     ) {
 
         icon = "!";
-        statusLabel = "ACTION REQUIRED";
+        statusLabel = "Action required";
         statusClass = "rejected";
 
     }
@@ -1544,7 +1589,7 @@ function renderDocumentRequestItem(
     ) {
 
         icon = "!";
-        statusLabel = "EXPIRED";
+        statusLabel = "Expired";
         statusClass = "expired";
 
     }
@@ -1556,7 +1601,7 @@ function renderDocumentRequestItem(
     ) {
 
         icon = "—";
-        statusLabel = "WAIVED";
+        statusLabel = "Not required";
         statusClass = "waived";
 
     }

@@ -1176,6 +1176,34 @@
     }
 
 
+    function getDashboardSummary(data) {
+        data = data || {};
+        if (data.assessmentPaymentLoaded === false || data.onboardingDataError || data.servicePaymentError) {
+            return { available: false, loading: data.assessmentPaymentLoaded === false && !data.onboardingDataError };
+        }
+
+        const prepared = prepareData(data);
+        const requests = prepared.paymentRequests.filter(isOutstandingRequest);
+        const totals = calculateTotalsByCurrency(requests, request => request.databaseServicePayment
+            ? Math.max(0, Number(request.amount || 0) - Number(request.amountPaid || 0))
+            : request.amount);
+        const now = Date.now();
+        const recentCutoff = now - (30 * 24 * 60 * 60 * 1000);
+        const recentlyVerified = prepared.payments.filter(payment => {
+            const date = new Date(payment.verifiedAt || payment.paymentDate || payment.createdAt || 0).getTime();
+            return payment.status === "paid" && Number.isFinite(date) && date >= recentCutoff;
+        }).length;
+        const overdue = requests.filter(request => {
+            if (getRequestStatus(request) === "overdue") return true;
+            if (!request.dueDate || getRequestStatus(request) === "awaiting_verification") return false;
+            const due = new Date(request.dueDate);
+            return !Number.isNaN(due.getTime()) && due < new Date(new Date().toDateString());
+        }).length;
+
+        return { available: true, requests: requests.length, overdue, recentlyVerified, totals };
+    }
+
+
     function renderOutstandingRequests(
         requests
     ) {
@@ -4354,6 +4382,8 @@ function printReceipt(
         formatDate,
 
         getOutstandingRequests,
+
+        getDashboardSummary,
 
         isOutstandingRequest
 

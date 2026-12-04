@@ -185,7 +185,7 @@
     }
 
     function renderProfile(client) {
-        return `<div class="client-assessment-profile"><span><small>CLIENT</small><strong>${escape(client.full_name || "Client")}</strong></span><span><small>CLIENT ID</small><strong>${escape(client.client_code || "ID pending")}</strong></span><span><small>EMAIL</small><strong>${escape(client.email || "—")}</strong></span><span><small>WHATSAPP</small><strong>${escape(client.whatsapp || "—")}</strong></span><span><small>NATIONALITY</small><strong>${escape(client.nationality || "—")}</strong></span><span><small>COUNTRY OF RESIDENCE</small><strong>${escape(client.current_country || "—")}</strong></span></div>`;
+        return `<details class="client-assessment-profile-disclosure"><summary>Personal information</summary><div class="client-assessment-profile"><span><small>CLIENT</small><strong>${escape(client.full_name || "Client")}</strong></span><span><small>EMAIL</small><strong>${escape(client.email || "—")}</strong></span><span><small>WHATSAPP</small><strong>${escape(client.whatsapp || "—")}</strong></span><span><small>NATIONALITY</small><strong>${escape(client.nationality || "—")}</strong></span><span><small>COUNTRY OF RESIDENCE</small><strong>${escape(client.current_country || "—")}</strong></span></div></details>`;
     }
 
     function renderList() {
@@ -193,21 +193,34 @@
         const items = state.context?.enquiries || [];
         const cards = items.map(item => {
             const status = statusOf(item);
+            const service = serviceLabel(item);
+            const destination = item.enquiry?.education?.destination || item.destination || item.enquiry?.details?.destination || "Not specified";
+            const decision = serviceCodes(item).map(code => {
+                const result = professionalDecision(item, code);
+                return `<p class="client-assessment-decision"><strong>${escape(serviceLabel({ services: [code] }))} decision:</strong> ${escape(decisionLabel(result?.decision))}${result?.reviewed_at ? ` · ${escape(formatDate(result.reviewed_at))}` : ""}</p>`;
+            }).join("");
             if (!isEducation(item)) {
-                const decisions = serviceCodes(item).map(code => {
-                    const decision = professionalDecision(item, code);
-                    return `<p><strong>${escape(serviceLabel({ services: [code] }))} decision:</strong> ${escape(decisionLabel(decision?.decision))}${decision?.reviewed_at ? ` · ${escape(formatDate(decision.reviewed_at))}` : ""}</p>`;
-                }).join("");
-                return `<article class="client-assessment-engagement"><div><span class="client-assessment-status">Questionnaire: Not Applicable</span><h3>${escape(serviceLabel(item))}</h3><p>${escape(item.destination || item.enquiry?.details?.destination || "Service enquiry")} · ${escape(item.reference || "Enquiry")}</p>${decisions}<small>Your consultant will update this profile as reviews are completed.</small></div></article>`;
+                const outcome = professionalDecision(item, serviceCodes(item)[0])?.decision;
+                return `<article class="client-assessment-engagement"><div class="client-assessment-card-heading"><span class="client-assessment-status ${decisionTone(outcome)}">${escape(decisionLabel(outcome))}</span><h3>${escape(service)}</h3></div><dl class="client-assessment-facts"><div><dt>Destination</dt><dd>${escape(destination)}</dd></div><div><dt>Questionnaire</dt><dd>Not applicable</dd></div></dl>${decision}<small>Your consultant will update this profile as reviews are completed.</small></article>`;
             }
             const action = status === "awaiting_payment" ? "View Payment Request" : status === "ready_to_begin" ? "Start Assessment" : status === "in_progress" ? "Continue Assessment" : status === "clarification_required" ? "Update Assessment" : "View Assessment";
-            const decisions = serviceCodes(item).map(code => {
-                const decision = professionalDecision(item, code);
-                return `<p><strong>${escape(serviceLabel({ services: [code] }))} decision:</strong> ${escape(decisionLabel(decision?.decision))}${decision?.reviewed_at ? ` · ${escape(formatDate(decision.reviewed_at))}` : ""}</p>`;
-            }).join("");
-            return `<article class="client-assessment-engagement"><div><span class="client-assessment-status">${escape(statusLabels[status] || status)}</span><h3>${escape(item.enquiry?.education?.firstProgramme || item.enquiry?.education?.studyLevel || "Education pathway")}</h3><p>${escape(item.enquiry?.education?.destination || item.destination || "Destination not specified")} · ${escape(item.reference || "Enquiry")}</p>${decisions}<small>Updated ${escape(formatDate(item.assessment?.updated_at || item.assessment?.submitted_at || item.created_at))}</small></div><button type="button" class="primary-button" data-assessment-open="${escape(item.id)}">${escape(action)}</button></article>`;
+            const title = item.enquiry?.education?.firstProgramme || item.enquiry?.education?.studyLevel || service;
+            const questionnaire = item.assessment ? (statusLabels[status] || "Status unavailable") : "Not started";
+            return `<article class="client-assessment-engagement"><div class="client-assessment-card-heading"><span class="client-assessment-status ${statusTone(status)}">${escape(statusLabels[status] || "Status unavailable")}</span><h3>${escape(title)}</h3></div><dl class="client-assessment-facts"><div><dt>Service</dt><dd>${escape(service)}</dd></div><div><dt>Destination</dt><dd>${escape(destination)}</dd></div><div><dt>Questionnaire</dt><dd>${escape(questionnaire)}</dd></div></dl>${decision}<small>Updated ${escape(formatDate(item.assessment?.updated_at || item.assessment?.submitted_at || item.created_at))}</small><button type="button" class="primary-button" data-assessment-open="${escape(item.id)}">${escape(action)}</button></article>`;
         }).join("");
-        return `<section class="client-assessment-panel"><div class="client-assessment-heading"><div><p class="portal-eyebrow">CLIENT PORTAL</p><h2>My Assessment</h2><p>Your assessment profile shows your linked services and applicable review progress. Where a questionnaire is available, your answers help our consultancy team prepare for your consultation.</p></div></div>${renderProfile(client)}<h3>Your Service Assessments</h3>${cards || '<div class="empty-state-card"><h3>No assessment is linked yet</h3><p>If you expected one here, please contact your LORDBLESS consultant.</p></div>'}</section>`;
+        return `<section class="client-assessment-panel"><h2>My Assessment</h2><h3 class="client-assessment-section-title">Service assessments</h3>${cards || '<div class="empty-state-card"><h3>No assessment is linked yet</h3><p>If you expected one here, please contact your LORDBLESS consultant.</p></div>'}${renderProfile(client)}</section>`;
+    }
+    function statusTone(status) {
+        if (["assessment_completed", "submitted"].includes(status)) return "is-success";
+        if (["clarification_required", "awaiting_payment", "in_progress", "ready_to_begin", "under_review"].includes(status)) return "is-pending";
+        return "is-unavailable";
+    }
+
+    function decisionTone(decision) {
+        if (decision === "approved") return "is-success";
+        if (decision === "on_hold") return "is-pending";
+        if (decision === "rejected") return "is-error";
+        return "is-unavailable";
     }
 
     function control(field, value, section) {
@@ -265,7 +278,7 @@
         }
         const readOnly = ["submitted", "under_review", "assessment_completed"].includes(status);
         if (readOnly) {
-            container.innerHTML = `<section class="client-assessment-panel"><div class="client-assessment-heading"><div><p class="portal-eyebrow">${escape(statusLabels[status] || "Submitted")}</p><h2>Your Education Assessment</h2><p>Submitted ${escape(formatDate(item.assessment?.submitted_at))}</p></div><button type="button" class="secondary-button" data-assessment-back-list>Back to assessments</button></div>${state.message ? `<p class="client-assessment-feedback" role="status">${escape(state.message)}</p>` : ""}${renderProfile(state.context.client || {})}${renderAnswers(responses)}</section>`;
+            container.innerHTML = `<section class="client-assessment-panel"><div class="client-assessment-heading"><div><p class="portal-eyebrow">${escape(statusLabels[status] || "Submitted")}</p><h2>Your Education Assessment</h2><p>Submitted ${escape(formatDate(item.assessment?.submitted_at))}</p></div><button type="button" class="secondary-button" data-assessment-back-list>Back to assessments</button></div>${state.message ? `<p class="client-assessment-feedback" role="status">${escape(state.message)}</p>` : ""}${renderProfile(state.context.client || {})}<details class="client-assessment-profile-disclosure client-assessment-answers-disclosure"><summary>View submitted assessment answers</summary>${renderAnswers(responses)}</details></section>`;
             container.querySelector("[data-assessment-back-list]")?.addEventListener("click", () => { state.enquiryId = null; render(container); });
             return;
         }
@@ -426,13 +439,28 @@
     }
 
     async function refreshSummary() {
-        const host = document.getElementById("client-assessment-overview-card");
-        if (!host || state.summaryLoading) return;
+        if (state.summaryLoading) return;
         state.summaryLoading = true; renderSummary();
         try { await loadContext(); }
         catch (error) { state.context = { enquiries: [], error: error.message || "Assessment status is temporarily unavailable." }; }
         finally { state.summaryLoading = false; renderSummary(); }
     }
 
-    window.LORDBLESS_CLIENT_ASSESSMENT = { render, refreshSummary };
+    function getDashboardSummary() {
+        if (state.summaryLoading || !state.context) return { state: "loading" };
+        const enquiries = state.context.enquiries || [];
+        if (state.context.error && !enquiries.length) return { state: "unavailable" };
+        if (!enquiries.length) return { state: "empty", label: "Not yet available", detail: "Your assessment will appear when linked." };
+
+        const item = enquiries.find(entry => isEducation(entry) && !["assessment_completed", "submitted", "under_review"].includes(statusOf(entry)))
+            || enquiries.find(isEducation)
+            || enquiries[0];
+        const status = statusOf(item);
+        const label = isEducation(item)
+            ? statusLabels[status] || "Ready to Begin"
+            : decisionLabel(professionalDecision(item, serviceCodes(item)[0])?.decision);
+        return { state: "ready", label, detail: serviceLabel(item) };
+    }
+
+    window.LORDBLESS_CLIENT_ASSESSMENT = { render, refreshSummary, getDashboardSummary };
 })();
