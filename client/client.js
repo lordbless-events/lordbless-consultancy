@@ -982,6 +982,12 @@ function mapAssessmentPaymentRequest(payment) {
         reference: payment.reference,
         description: "Initial Assessment & 30-Minute Consultation",
         amount: Number(payment.amount || 1000),
+        amountPaid: payment.verification_status === "verified"
+            ? Number(payment.amount_received ?? payment.amount)
+            : 0,
+        receivedAmount: payment.verification_status === "verified"
+            ? Number(payment.amount_received ?? payment.amount)
+            : null,
         standardAmount: Number(payment.standard_amount ?? payment.standardAmount ?? 1000),
         discountAmount: Number(payment.discount_amount ?? payment.discountAmount ?? 0),
         currency: payment.currency || "GHS",
@@ -1178,6 +1184,16 @@ async function loadClientOnboardingData(clientId) {
     }
 }
 
+window.addEventListener("lordbless:client-finance-retry", async () => {
+    const clientId = LORDBLESS_CLIENT_ACCOUNT?.id;
+    if (!clientId) return;
+    try {
+        await loadClientOnboardingData(clientId);
+    } finally {
+        renderClientFinance();
+        renderDashboard();
+    }
+});
 window.addEventListener("lordbless:service-payment-submitted", async () => {
     const clientId = LORDBLESS_CLIENT_ACCOUNT?.id;
     if (!clientId) return;
@@ -2742,7 +2758,7 @@ function renderDashboard() {
         } else {
             const balances = Object.entries(paymentSummary.totals || {});
             paymentTotal.textContent = balances.length
-                ? balances.map(([currency, value]) => `${currency} ${window.LORDBLESS_CLIENT_FINANCE.formatAmount(value, currency)}`).join(" · ")
+                ? balances.map(([currency, value]) => window.LORDBLESS_CLIENT_FINANCE.formatAmount(value, currency)).join(" · ")
                 : "No balance due";
             const details = [`${paymentSummary.requests} outstanding ${paymentSummary.requests === 1 ? "request" : "requests"}`];
             if (paymentSummary.overdue) details.push(`${paymentSummary.overdue} overdue`);

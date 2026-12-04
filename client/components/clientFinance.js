@@ -45,16 +45,13 @@
     const TERMINAL_REQUEST_STATUSES = [
         "paid",
         "confirmed",
+        "fully_paid",
         "cancelled",
         "canceled",
         "expired",
         "voided",
         "refunded"
     ];
-
-
-    const CURRENCY_FALLBACK =
-        "EUR";
 
 
     /* =========================================================
@@ -77,7 +74,11 @@
 
         container: null,
 
-        historyOpen: false
+        historyOpen: false,
+        receiptsOpen: false,
+        informationOpen: false,
+        selectedCurrency: "",
+        expandedInstructionId: ""
 
     };
 
@@ -134,10 +135,7 @@
 
     function normaliseCurrency(currency) {
 
-        return String(
-            currency ||
-            CURRENCY_FALLBACK
-        )
+        return String(currency || "")
             .trim()
             .toUpperCase();
 
@@ -162,7 +160,7 @@
             .map(value => String(value || "").trim().toUpperCase())
             .find(value => ["EUR", "USD", "GHS"].includes(value));
 
-        return currency || CURRENCY_FALLBACK;
+        return currency || "";
 
     }
 
@@ -175,18 +173,17 @@
         const code =
             normaliseCurrency(currency);
 
+        if (!code) {
+            return `Currency unavailable · ${numericAmount.toFixed(2)}`;
+        }
+
 
         try {
 
-            return new Intl.NumberFormat(
-                undefined,
-                {
-                    style: "currency",
-                    currency: code,
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2
-                }
-            ).format(numericAmount);
+            return `${code} ${new Intl.NumberFormat("en-GB", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            }).format(numericAmount)}`;
 
         } catch (error) {
 
@@ -202,78 +199,31 @@
 
 
     function formatDate(value) {
-
-        if (!value) {
-            return "—";
-        }
-
-        const date =
-            new Date(value);
-
-        if (
-            Number.isNaN(
-                date.getTime()
-            )
-        ) {
-            return "—";
-        }
-
-        try {
-
-            return new Intl.DateTimeFormat(
-                undefined,
-                {
-                    day: "2-digit",
-                    month: "short",
-                    year: "numeric"
-                }
-            ).format(date);
-
-        } catch (error) {
-
-            return date.toLocaleDateString();
-
-        }
-
+        if (!value) return "Date unavailable";
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return "Date unavailable";
+        return new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" }).format(date);
     }
 
-
     function formatDateTime(value) {
+        if (!value) return "Date unavailable";
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return "Date unavailable";
+        return new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(date);
+    }
 
-        if (!value) {
-            return "—";
-        }
-
-        const date =
-            new Date(value);
-
-        if (
-            Number.isNaN(
-                date.getTime()
-            )
-        ) {
-            return "—";
-        }
-
-        try {
-
-            return new Intl.DateTimeFormat(
-                undefined,
-                {
-                    day: "2-digit",
-                    month: "short",
-                    year: "numeric",
-                    hour: "2-digit",
-                    minute: "2-digit"
-                }
-            ).format(date);
-
-        } catch (error) {
-
-            return date.toLocaleString();
-
-        }
-
+    function financeIcon(name) {
+        const paths = {
+            balance: '<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>',
+            requested: '<path d="M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+            paid: '<path d="M20 6 9 17l-5-5"/><circle cx="12" cy="12" r="9"/>',
+            requests: '<path d="M7 3h10l4 4v14H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M17 3v5h4M9 12h8M9 16h6"/>',
+            latest: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
+            history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/>',
+            receipt: '<path d="M5 3h14v18l-3-2-4 2-4-2-3 2V3Z"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+            information: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'
+        };
+        return `<svg class="lbc-client-finance-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.information}</svg>`;
     }
 
 
@@ -339,13 +289,10 @@
 
     function getRequestStatus(request) {
 
-        return String(
-            request &&
-            request.status ||
-            "requested"
-        )
+        return String(request && request.status || "requested")
             .trim()
-            .toLowerCase();
+            .toLowerCase()
+            .replace(/[\s-]+/g, "_");
 
     }
 
@@ -538,8 +485,14 @@
             status:
                 String(
                     payment.status ||
-                    "paid"
+                    ""
                 )
+                    .trim()
+                    .toLowerCase()
+                    .replace(/[\s-]+/g, "_"),
+
+            verificationStatus:
+                String(payment.verificationStatus || payment.verification_status || "")
                     .trim()
                     .toLowerCase()
 
@@ -700,6 +653,9 @@
                             ) ||
                             request.reference,
 
+                        description:
+                            request.description || request.transactionTitle || request.service || "Payment received",
+
                         amount:
                             (
                                 request.receivedAmount ??
@@ -729,7 +685,13 @@
                             ),
 
                         status:
-                            "paid"
+                            "paid",
+
+                        verificationStatus:
+                            "verified",
+
+                        derivedFromRequest:
+                            true
 
                     });
 
@@ -768,6 +730,18 @@
                 merged.some(
                     function (existing) {
 
+                        // A request-level legacy settlement is only a fallback
+                        // when no independently recorded payment exists for it.
+                        if (normalised.derivedFromRequest && normalised.paymentRequestId &&
+                            String(existing.paymentRequestId || "") === String(normalised.paymentRequestId)) {
+                            return true;
+                        }
+
+                        if (existing.derivedFromRequest && existing.paymentRequestId &&
+                            String(existing.paymentRequestId) === String(normalised.paymentRequestId)) {
+                            return true;
+                        }
+
                         if (
                             normalised.id &&
                             existing.id
@@ -782,22 +756,7 @@
                         }
 
 
-                        return (
-                            String(
-                                normalised.paymentRequestId ||
-                                ""
-                            ) ===
-                            String(
-                                existing.paymentRequestId ||
-                                ""
-                            )
-                        ) &&
-                        Number(
-                            normalised.amount
-                        ) ===
-                        Number(
-                            existing.amount
-                        );
+                        return Boolean(normalised.paymentRequestId && existing.paymentRequestId && normalised.reference && existing.reference) && String(normalised.paymentRequestId) === String(existing.paymentRequestId) && String(normalised.reference) === String(existing.reference) && String(normalised.paymentDate || "") === String(existing.paymentDate || "");
 
                     }
                 );
@@ -1004,7 +963,7 @@
             mergePayments(
                 clientExplicitPayments,
                 derivedPayments
-            );
+            ).filter(isVerifiedPayment);
 
 
         const clientReceipts =
@@ -1015,7 +974,14 @@
                 .map(
                     normaliseReceipt
                 )
-                .filter(Boolean);
+                .filter(Boolean).filter((receipt, index, list) => {
+                    const key = receipt.id ? `id:${receipt.id}` : receipt.receiptNumber && receipt.receiptNumber !== "Official Receipt" ? `number:${receipt.receiptNumber}` : "";
+                    if (!key) return true;
+                    return list.findIndex(item => {
+                        const itemKey = item.id ? `id:${item.id}` : item.receiptNumber && item.receiptNumber !== "Official Receipt" ? `number:${item.receiptNumber}` : "";
+                        return itemKey === key;
+                    }) === index;
+                });
 
 
         return {
@@ -1035,6 +1001,52 @@
 
         };
 
+    }
+
+
+    function isVerifiedPayment(payment) {
+        if (!payment) return false;
+        const status = String(payment.status || "").toLowerCase().replace(/[\s-]+/g, "_");
+        const verification = String(payment.verificationStatus || payment.verification_status || "").toLowerCase();
+        return status === "paid" || status === "verified" || status === "confirmed" || verification === "verified";
+    }
+
+
+    function getRequestDue(request, payments = state.payments) {
+        const amount = Math.max(0, Number(request.amount || 0));
+        const recordedPaid = request.amountPaid ?? request.amount_paid ?? request.verifiedAmount ?? request.amount_received;
+        if (recordedPaid !== undefined && recordedPaid !== null) {
+            return Math.max(0, amount - Math.max(0, Number(recordedPaid) || 0));
+        }
+        const linkedPaid = (payments || []).filter(payment =>
+            String(payment.paymentRequestId || "") === String(request.id || "")
+        ).reduce((sum, payment) => sum + Math.max(0, Number(payment.amount) || 0), 0);
+        return Math.max(0, amount - linkedPaid);
+    }
+
+
+    function calculateFinancialSummary(requests, payments) {
+        const eligibleRequests = (requests || []).filter(request => {
+            const status = getRequestStatus(request);
+            return !["cancelled", "canceled", "expired", "voided", "refunded", "draft"].includes(status);
+        });
+        const currencies = new Set();
+        eligibleRequests.concat(payments || []).forEach(record => {
+            const code = getPaymentCurrency(record);
+            if (code) currencies.add(code);
+        });
+        const totals = {};
+        currencies.forEach(currency => {
+            const scopedRequests = eligibleRequests.filter(request => getPaymentCurrency(request) === currency);
+            const scopedPayments = (payments || []).filter(payment => getPaymentCurrency(payment) === currency && isVerifiedPayment(payment));
+            totals[currency] = {
+                requested: scopedRequests.reduce((sum, request) => sum + Math.max(0, Number(request.amount) || 0), 0),
+                outstanding: scopedRequests.filter(isOutstandingRequest).reduce((sum, request) => sum + getRequestDue(request, payments), 0),
+                paid: scopedPayments.reduce((sum, payment) => sum + Math.max(0, Number(payment.amount) || 0), 0)
+            };
+        });
+        const unassignedCount = eligibleRequests.concat(payments || []).filter(record => !getPaymentCurrency(record)).length;
+        return { totals, currencies: [...currencies].sort(), unassignedCount };
     }
 
 
@@ -1098,12 +1110,7 @@
         if (!currencies.length) {
 
             return `
-                <div
-                    class="lbc-client-finance-empty-balance"
-                >
-                    <strong>No outstanding balance</strong>
-                    <span>There are currently no payment requests requiring attention.</span>
-                </div>
+                <div class="lbc-client-finance-empty-balance"><strong>No payment activity yet</strong><span>A currency will appear when a payment request is recorded.</span></div>
             `;
 
         }
@@ -1117,18 +1124,8 @@
                         <div
                             class="lbc-client-finance-balance-line"
                         >
-                            <span>
-                                ${escapeHTML(currency)}
-                            </span>
-
-                            <strong>
-                                ${escapeHTML(
-                                    formatAmount(
-                                        totals[currency],
-                                        currency
-                                    )
-                                )}
-                            </strong>
+                            <span>${escapeHTML(currency)}</span>
+                            <strong>${escapeHTML(formatAmount(totals[currency], currency))}</strong>
                         </div>
                     `;
 
@@ -1147,7 +1144,7 @@
 
         return state.paymentRequests
             .filter(
-                isOutstandingRequest
+                request => isOutstandingRequest(request) && getRequestDue(request) > 0
             )
             .sort(
                 function (a, b) {
@@ -1183,15 +1180,17 @@
         }
 
         const prepared = prepareData(data);
+        const calculated = calculateFinancialSummary(prepared.paymentRequests, prepared.payments);
+        if (calculated.unassignedCount) return { available: false, loading: false };
         const requests = prepared.paymentRequests.filter(isOutstandingRequest);
-        const totals = calculateTotalsByCurrency(requests, request => request.databaseServicePayment
-            ? Math.max(0, Number(request.amount || 0) - Number(request.amountPaid || 0))
-            : request.amount);
+        const totals = Object.fromEntries(Object.entries(calculated.totals)
+            .filter(([, values]) => values.outstanding > 0)
+            .map(([currency, values]) => [currency, values.outstanding]));
         const now = Date.now();
         const recentCutoff = now - (30 * 24 * 60 * 60 * 1000);
         const recentlyVerified = prepared.payments.filter(payment => {
             const date = new Date(payment.verifiedAt || payment.paymentDate || payment.createdAt || 0).getTime();
-            return payment.status === "paid" && Number.isFinite(date) && date >= recentCutoff;
+            return isVerifiedPayment(payment) && Number.isFinite(date) && date >= recentCutoff;
         }).length;
         const overdue = requests.filter(request => {
             if (getRequestStatus(request) === "overdue") return true;
@@ -1200,323 +1199,63 @@
             return !Number.isNaN(due.getTime()) && due < new Date(new Date().toDateString());
         }).length;
 
-        return { available: true, requests: requests.length, overdue, recentlyVerified, totals };
+        return { available: true, requests: requests.filter(request => getRequestDue(request, prepared.payments) > 0).length, overdue, recentlyVerified, totals };
     }
 
 
-    function renderOutstandingRequests(
-        requests
-    ) {
-
-        if (!requests.length) {
-
+    function renderOutstandingRequests(requests) {
+        if (!requests.length) return '<div class="lbc-client-finance-empty-state"><strong>No payment required</strong><p>New payment requests will appear here when applicable.</p></div>';
+        return requests.map(request => {
+            const status = getRequestStatus(request);
+            const awaiting = status === "awaiting_verification" || String(request.verificationStatus || "").toLowerCase() === "pending";
+            const partial = status === "partially_paid";
+            const due = getRequestDue(request);
+            const paid = Math.max(0, Number(request.amount || 0) - due);
+            const hasBreakdown = partial || paid > 0;
+            const association = [request.service, request.destination]
+                .map(value => String(value || '').trim())
+                .filter((value, index, list) => value && list.indexOf(value) === index)
+                .join(' · ');
+            const expanded = state.expandedInstructionId === String(request.id || "");
+            const instructions = String(request.paymentInstructions || "").trim();
+            const dueTime = request.dueDate ? new Date(request.dueDate).getTime() : NaN;
+            const overdue = status === "overdue" || (!awaiting && Number.isFinite(dueTime) && dueTime < new Date(new Date().toDateString()).getTime());
+            const label = overdue ? "Overdue" : awaiting ? "Awaiting verification" : partial ? "Partially paid" : "Payment required";
+            const statusClass = overdue ? "is-overdue" : awaiting || partial ? "is-pending" : "is-required";
             return `
-                <div
-                    class="lbc-client-finance-empty-state"
-                >
-                    <div
-                        class="lbc-client-finance-empty-icon"
-                    >
-                        ✓
+                <article class="lbc-client-finance-request" data-payment-request-id="${escapeHTML(request.id || "")}">
+                    <div class="lbc-client-finance-request-main">
+                        <div class="lbc-client-finance-request-heading"><span class="lbc-client-finance-request-status ${statusClass}">${label}</span><h4>${escapeHTML(request.description || "Payment request")}</h4></div>
+                        ${association ? `<div class="lbc-client-finance-request-association">${escapeHTML(association)}</div>` : ''}
+                        <div class="lbc-client-finance-request-reference">Request reference: ${escapeHTML(request.reference || "Unavailable")}</div>
+                        ${request.dueDate ? `<div class="lbc-client-finance-request-due">Due ${escapeHTML(formatDate(request.dueDate))}</div>` : ""}
                     </div>
-
-                    <div>
-                        <strong>
-                            No outstanding payment requests
-                        </strong>
-
-                        <p>
-                            You currently have no payment request requiring action.
-                        </p>
+                    <div class="lbc-client-finance-request-amount"><span>${hasBreakdown ? "REMAINING BALANCE" : "AMOUNT DUE"}</span><strong>${escapeHTML(formatAmount(due, request.currency))}</strong>
+                        ${hasBreakdown ? `<div class="lbc-client-finance-request-breakdown"><span>Total payable <b>${escapeHTML(formatAmount(request.amount, request.currency))}</b></span><span>Paid <b>${escapeHTML(formatAmount(paid, request.currency))}</b></span></div>` : ""}
+                        <button type="button" class="lbc-client-finance-how-to-pay" data-finance-action="toggle-instructions" data-request-id="${escapeHTML(request.id || "")}" aria-expanded="${expanded}">${expanded ? "Hide payment instructions" : "How to pay"}</button>
                     </div>
-                </div>
-            `;
-
-        }
-
-
-        return requests
-            .map(
-                function (request) {
-
-                    const status =
-                        getRequestStatus(
-                            request
-                        );
-
-
-                    const isInitialAssessment =
-                        request.purpose === "initial_assessment_consultation";
-
-                    const isAwaitingVerification =
-                        status === "awaiting_verification" ||
-                        String(request.verificationStatus || "").toLowerCase() === "pending";
-
-                    const paymentWhatsAppMessage = encodeURIComponent(
-                        `I have paid for the Initial Assessment & Consultation. Payment reference: ${request.reference || ""}`
-                    );
-
-                    const statusLabel =
-                        isAwaitingVerification
-                            ? "Awaiting Verification"
-                            : String(status).replace(/[\s-]+/g, "_") === "partially_paid"
-                                ? "Partially Paid"
-                            : status === "overdue"
-                                ? "Overdue"
-                                : "Payment requested";
-                    const outstandingAmount = request.databaseServicePayment
-                        ? Math.max(0, Number(request.amount || 0) - Number(request.amountPaid || 0))
-                        : Number(request.amount || 0);
-
-
-                    return `
-                        <article
-                            class="lbc-client-finance-request"
-                            tabindex="-1"
-                            data-payment-request-id="${escapeHTML(
-                                request.id || ""
-                            )}"
-                        >
-
-                            <div
-                                class="lbc-client-finance-request-main"
-                            >
-
-                                <div
-                                    class="lbc-client-finance-request-heading"
-                                >
-
-                                    <span
-                                        class="lbc-client-finance-request-status"
-                                    >
-                                        ${escapeHTML(
-                                            statusLabel
-                                        )}
-                                    </span>
-
-                                    <h4>
-                                        ${escapeHTML(
-                                            request.description
-                                        )}
-                                    </h4>
-
-                                </div>
-
-
-                                <div
-                                    class="lbc-client-finance-request-reference"
-                                >
-                                    Reference:
-                                    ${escapeHTML(
-                                        request.reference
-                                    )}
-                                </div>
-
-
-                                ${
-                                    request.dueDate
-                                        ? `
-                                            <div
-                                                class="lbc-client-finance-request-due"
-                                            >
-                                                Due:
-                                                ${escapeHTML(
-                                                    formatDate(
-                                                        request.dueDate
-                                                    )
-                                                )}
-                                            </div>
-                                        `
-                                        : ""
-                                }
-
-                                ${isInitialAssessment ? `
-                                    <div class="lbc-client-finance-payment-instructions">
-                                        <strong>How to pay</strong>
-                                        <p>Mobile Money: 0549617222</p>
-                                        <p>Account name: Aboagye Richard Atta</p>
-                                        <p>Pay externally, then send your payment confirmation screenshot to LORDBLESS CONSULTANCY via <a href="https://wa.me/4915754780010?text=${paymentWhatsAppMessage}" target="_blank" rel="noopener noreferrer">WhatsApp</a>.</p>
-                                        <p>Finance must verify payment before your consultation can be scheduled.</p>
-                                    </div>
-                                ` : request.paymentInstructions ? `
-                                    <div class="lbc-client-finance-payment-instructions">
-                                        <strong>Payment instructions</strong>
-                                        <p style="white-space:pre-line">${escapeHTML(request.paymentInstructions)}</p>
-                                    </div>
-                                ` : ""}
-
-                            </div>
-
-
-                            <div
-                                class="lbc-client-finance-request-amount"
-                            >
-
-                                <span>
-                                    ${isInitialAssessment ? "AMOUNT PAYABLE" : request.databaseServicePayment ? "AMOUNT REMAINING" : "AMOUNT DUE"}
-                                </span>
-
-                                <strong>
-                                    ${escapeHTML(
-                                        formatAmount(
-                                            outstandingAmount,
-                                            request.currency
-                                        )
-                                    )}
-                                </strong>
-
-                            </div>
-
-                        </article>
-                    `;
-
-                }
-            )
-            .join("");
-
+                    ${expanded ? `<div class="lbc-client-finance-request-instructions" role="region"><strong>Payment instructions</strong><p>${instructions ? escapeHTML(instructions) : "Payment instructions are not available for this request. Please contact Support."}</p><p class="lbc-client-finance-verification-note">Your payment will be verified by our Finance team once received.</p><div class="lbc-client-finance-request-copy"><span>Payment reference: <b>${escapeHTML(request.reference || "Unavailable")}</b></span>${request.reference ? `<button type="button" data-finance-action="copy" data-copy-value="${escapeHTML(request.reference)}">Copy reference</button>` : ""}</div></div>` : ""}
+                </article>`;
+        }).join("");
     }
-
 
     /* =========================================================
        PAYMENT HISTORY
     ========================================================= */
 
-    function renderPaymentHistory() {
-
-        if (!state.payments.length) {
-
-            return `
-                <div
-                    class="lbc-client-finance-history-empty"
-                >
-                    <strong>No confirmed payments yet</strong>
-
-                    <p>
-                        Confirmed payments will appear here after Finance verifies them.
-                    </p>
-                </div>
-            `;
-
-        }
-
-
-        const totals =
-            calculateTotalsByCurrency(
-                state.payments,
-                function (payment) {
-                    return payment.amount;
-                }
-            );
-
-
-        const totalMarkup =
-            Object.keys(totals)
-                .map(
-                    function (currency) {
-
-                        return `
-                            <div
-                                class="lbc-client-finance-history-total"
-                            >
-                                <span>
-                                    Total paid (${escapeHTML(currency)})
-                                </span>
-
-                                <strong>
-                                    ${escapeHTML(
-                                        formatAmount(
-                                            totals[currency],
-                                            currency
-                                        )
-                                    )}
-                                </strong>
-                            </div>
-                        `;
-
-                    }
-                )
-                .join("");
-
-
-        const rows =
-            state.payments
-                .slice()
-                .sort(
-                    function (a, b) {
-
-                        return (
-                            new Date(
-                                b.paymentDate || 0
-                            ).getTime()
-                            -
-                            new Date(
-                                a.paymentDate || 0
-                            ).getTime()
-                        );
-
-                    }
-                )
-                .map(
-                    function (payment) {
-
-                        return `
-                            <article
-                                class="lbc-client-finance-payment"
-                            >
-
-                                <div>
-
-                                    <strong>
-                                        ${escapeHTML(
-                                            payment.reference
-                                        )}
-                                    </strong>
-
-                                    <span>
-                                        ${escapeHTML(
-                                            formatDate(
-                                                payment.paymentDate
-                                            )
-                                        )}
-                                    </span>
-
-                                </div>
-
-
-                                <strong>
-                                    ${escapeHTML(
-                                        formatAmount(
-                                            payment.amount,
-                                            payment.currency
-                                        )
-                                    )}
-                                </strong>
-
-                            </article>
-                        `;
-
-                    }
-                )
-                .join("");
-
-
-        return `
-            <div
-                class="lbc-client-finance-history-summary"
-            >
-                ${totalMarkup}
-            </div>
-
-
-            <div
-                class="lbc-client-finance-payment-list"
-            >
-                ${rows}
-            </div>
-        `;
-
+    function renderPaymentHistory(currency) {
+        const payments = state.payments.filter(payment => getPaymentCurrency(payment) === currency && isVerifiedPayment(payment));
+        if (!payments.length) return '<div class="lbc-client-finance-history-empty"><strong>No verified payments yet.</strong></div>';
+        const rows = payments.slice().sort((a, b) => new Date(b.verifiedAt || b.paymentDate || b.createdAt || 0) - new Date(a.verifiedAt || a.paymentDate || a.createdAt || 0)).map(payment => {
+            const title = payment.transactionTitle || payment.description || payment.service || "Payment received";
+            const date = formatDate(payment.paymentDate || payment.verifiedAt || payment.createdAt);
+            const ref = payment.paymentReference || payment.transactionReference || payment.reference || "";
+            const requestRef = payment.paymentRequestReference || payment.payment_request_reference || "";
+            const method = payment.paymentMethod || payment.payment_method || "";
+            return `<article class="lbc-client-finance-payment"><div><strong>${escapeHTML(title)}</strong><span>${escapeHTML(date)} · Verified</span>${ref || method || requestRef ? `<details class="lbc-client-finance-payment-details"><summary>View details</summary>${ref ? `<span>Payment reference: ${escapeHTML(ref)}</span>` : ""}${requestRef ? `<span>Request reference: ${escapeHTML(requestRef)}</span>` : ""}${method ? `<span>Method: ${escapeHTML(method)}</span>` : ""}</details>` : ""}</div><strong>${escapeHTML(formatAmount(payment.amount, currency))}</strong></article>`;
+        }).join("");
+        return `<div class="lbc-client-finance-payment-list">${rows}</div>`;
     }
-
 
     /* =========================================================
        RECEIPTS
@@ -2015,475 +1754,74 @@
     }
 
 
-    function renderReceipts() {
-
-        if (!state.receipts.length) {
-
-            return `
-                <div
-                    class="lbc-client-finance-history-empty"
-                >
-                    <strong>No official receipts yet</strong>
-
-                    <p>
-                        Official receipts will appear here after Finance issues them.
-                    </p>
-                </div>
-            `;
-
-        }
-
-
+    function renderReceipts(currency) {
+        const receipts = state.receipts.filter(receipt => getPaymentCurrency(receipt) === currency);
+        if (!receipts.length) return '<div class="lbc-client-finance-history-empty"><strong>No official receipts are available yet.</strong></div>';
         ensureReceiptUIStyles();
-
-
-        return `
-            <div
-                class="lbc-client-finance-receipts"
-            >
-
-                ${state.receipts
-                    .slice()
-                    .sort(
-                        function (a, b) {
-
-                            return (
-                                new Date(
-                                    b.issuedAt ||
-                                    b.issued_at ||
-                                    0
-                                ).getTime()
-                                -
-                                new Date(
-                                    a.issuedAt ||
-                                    a.issued_at ||
-                                    0
-                                ).getTime()
-                            );
-
-                        }
-                    )
-                    .map(
-                        function (receipt) {
-
-                            const receiptId =
-                                receipt.id ||
-                                receipt.receiptNumber ||
-                                receipt.receipt_number ||
-                                "";
-
-                            const receiptNumber =
-                                receipt.receiptNumber ||
-                                receipt.receipt_number ||
-                                "Official Receipt";
-
-                            const description =
-                                receipt.description ||
-                                receipt.service ||
-                                receipt.transactionTitle ||
-                                "Payment Request";
-
-                            const amount =
-                                Number(
-                                    receipt.amount ||
-                                    receipt.receivedAmount ||
-                                    0
-                                );
-
-                            const currency =
-                                receipt.currency ||
-                                CURRENCY_FALLBACK;
-
-                            const issuedAt =
-                                receipt.issuedAt ||
-                                receipt.issued_at ||
-                                receipt.createdAt ||
-                                receipt.created_at ||
-                                null;
-
-
-                            return `
-                                <article
-                                    class="lbc-client-finance-receipt"
-                                >
-
-                                    <div>
-
-                                        <span>
-                                            OFFICIAL RECEIPT
-                                        </span>
-
-                                        <strong>
-                                            ${escapeHTML(
-                                                receiptNumber
-                                            )}
-                                        </strong>
-
-                                        <small>
-                                            ${escapeHTML(
-                                                description
-                                            )}
-                                        </small>
-
-                                    </div>
-
-
-                                    <div
-                                        class="lbc-client-finance-receipt-meta"
-                                    >
-
-                                        <strong>
-                                            ${escapeHTML(
-                                                formatAmount(
-                                                    amount,
-                                                    currency
-                                                )
-                                            )}
-                                        </strong>
-
-                                        <span>
-                                            ${escapeHTML(
-                                                formatDate(
-                                                    issuedAt
-                                                )
-                                            )}
-                                        </span>
-
-                                    </div>
-
-
-                                    <div
-                                        class="lbc-client-finance-receipt-actions"
-                                    >
-
-                                        <button
-                                            type="button"
-                                            class="lbc-client-finance-receipt-action"
-                                            data-finance-action="view-receipt"
-                                            data-receipt-id="${escapeHTML(
-                                                receiptId
-                                            )}"
-                                            aria-label="View official receipt ${escapeHTML(
-                                                receiptNumber
-                                            )}"
-                                        >
-                                            VIEW RECEIPT
-                                        </button>
-
-
-                                        <button
-                                            type="button"
-                                            class="lbc-client-finance-receipt-action secondary"
-                                            data-finance-action="download-receipt"
-                                            data-receipt-id="${escapeHTML(
-                                                receiptId
-                                            )}"
-                                            aria-label="Download official receipt ${escapeHTML(
-                                                receiptNumber
-                                            )}"
-                                        >
-                                            DOWNLOAD
-                                        </button>
-
-                                    </div>
-
-                                </article>
-                            `;
-
-                        }
-                    )
-                    .join("")}
-
-            </div>
-        `;
-
+        return `<div class="lbc-client-finance-receipts">${receipts.slice().sort((a, b) => new Date(b.issuedAt || 0) - new Date(a.issuedAt || 0)).map(receipt => {
+            const id = receipt.id || receipt.receiptNumber || "";
+            return `<article class="lbc-client-finance-receipt"><div><span>OFFICIAL RECEIPT</span><strong>${escapeHTML(receipt.description || "Payment received")}</strong><small>${escapeHTML(receipt.receiptNumber || "Receipt reference unavailable")} · ${escapeHTML(formatDate(receipt.issuedAt))}</small></div><div class="lbc-client-finance-receipt-meta"><strong>${escapeHTML(formatAmount(receipt.amount, receipt.currency))}</strong><span>${escapeHTML(receipt.status === "issued" ? "Issued" : receipt.status)}</span></div><div class="lbc-client-finance-receipt-actions"><button type="button" class="lbc-client-finance-receipt-action" data-finance-action="view-receipt" data-receipt-id="${escapeHTML(id)}">View receipt</button><button type="button" class="lbc-client-finance-receipt-action secondary" data-finance-action="download-receipt" data-receipt-id="${escapeHTML(id)}">Print / Save as PDF</button></div></article>`;
+        }).join("")}</div>`;
     }
-
-
 
     /* =========================================================
        MAIN RENDER
     ========================================================= */
 
-    function render(
-        container,
-        data
-    ) {
+    function render(container, data) {
+        if (!container) return null;
+        data = data || {};
+        state.container = container;
+        const prepared = prepareData(data);
+        state.client = prepared.client;
+        state.transactions = prepared.transactions;
+        state.paymentRequests = prepared.paymentRequests;
+        state.payments = prepared.payments;
+        state.receipts = prepared.receipts;
+        state.servicePaymentError = data.servicePaymentError || data.onboardingDataError || '';
 
-        if (!container) {
+        const financial = calculateFinancialSummary(state.paymentRequests, state.payments);
+        const currencies = [...new Set(financial.currencies.concat(state.receipts.map(getPaymentCurrency).filter(Boolean)))].sort();
+        if (!currencies.includes(state.selectedCurrency)) state.selectedCurrency = currencies.length === 1 ? currencies[0] : (currencies[0] || '');
+        const currency = state.selectedCurrency;
+        const totals = currency ? financial.totals[currency] || { requested: 0, outstanding: 0, paid: 0 } : null;
+        const requests = getOutstandingRequests().filter(request => getPaymentCurrency(request) === currency);
+        const payments = state.payments.filter(payment => getPaymentCurrency(payment) === currency && isVerifiedPayment(payment));
+        const latestPayment = payments.slice().sort((a, b) => new Date(b.verifiedAt || b.paymentDate || b.createdAt || 0) - new Date(a.verifiedAt || a.paymentDate || a.createdAt || 0))[0] || null;
+        const receiptCount = state.receipts.filter(receipt => getPaymentCurrency(receipt) === currency).length;
+        const paymentCount = payments.length;
+        const otherBalances = financial.currencies.filter(code => code !== currency && financial.totals[code]?.outstanding > 0);
+        const loading = data.assessmentPaymentLoaded === false;
+        const integrityIssue = financial.unassignedCount > 0;
+        const unavailable = Boolean(state.servicePaymentError) || integrityIssue;
+        const clientName = getClientName(state.client);
 
-            console.warn(
-                COMPONENT_NAME +
-                ": No container supplied."
-            );
+        let stateMessage = '';
+        if (loading) stateMessage = '<div class="lbc-client-finance-state" role="status">Loading your payment information…</div>';
+        else if (unavailable) stateMessage = `<div class="lbc-client-finance-state is-error" role="alert"><strong>Unable to load payment information.</strong><p>${integrityIssue ? 'Some records are missing currency details, so complete totals cannot be calculated.' : 'Your payment information could not be retrieved.'}</p><button type="button" class="lbc-client-finance-retry" data-finance-action="retry">Retry</button></div>`;
 
-            return null;
-
-        }
-
-
-        state.container =
-            container;
-
-
-        const prepared =
-            prepareData(
-                data
-            );
-
-
-        state.client =
-            prepared.client;
-
-
-        state.transactions =
-            prepared.transactions;
-
-
-        state.paymentRequests =
-            prepared.paymentRequests;
-
-
-        state.payments =
-            prepared.payments;
-
-
-        state.receipts =
-            prepared.receipts;
-        state.servicePaymentError = data?.servicePaymentError || "";
-
-
-        const outstandingRequests =
-            getOutstandingRequests();
-
-
-        const outstandingTotals =
-            calculateTotalsByCurrency(
-                outstandingRequests,
-                function (request) {
-                    return request.databaseServicePayment
-                        ? Math.max(0, Number(request.amount || 0) - Number(request.amountPaid || 0))
-                        : request.amount;
-                }
-            );
-
-
-        const clientName =
-            getClientName(
-                state.client
-            );
-
+        const summaryMarkup = loading || unavailable ? '' : !currency ? '<div class="lbc-client-finance-empty-balance"><strong>No payment activity recorded</strong><span>Your currency-specific summary will appear when a payment request is recorded.</span></div>' : `
+                <div class="lbc-client-finance-summary-primary"><span>${financeIcon('balance')} OUTSTANDING BALANCE</span><strong>${escapeHTML(formatAmount(totals.outstanding, currency))}</strong><small>${totals.outstanding === 0 ? 'All payments are up to date.' : 'Amount currently due'}</small></div>
+            <div class="lbc-client-finance-summary-secondary"><div><span>${financeIcon('requested')} Total requested</span><strong>${escapeHTML(formatAmount(totals.requested, currency))}</strong></div><div><span>${financeIcon('paid')} Total paid</span><strong>${escapeHTML(formatAmount(totals.paid, currency))}</strong></div></div>`;
 
         container.innerHTML = `
-
-            <div
-                class="lbc-client-finance"
-            >
-
-                <div
-                    class="lbc-client-finance-header"
-                >
-
-                    <div>
-
-                        <p
-                            class="lbc-client-finance-eyebrow"
-                        >
-                            FINANCE
-                        </p>
-
-                        <h2>
-                            ${clientName
-                                ? `Your financial information`
-                                : `Financial information`
-                            }
-                        </h2>
-
-                        <p>
-                            View outstanding payment requests,
-                            confirmed payments and official receipts.
-                        </p>
-
-                    </div>
-
+            <div class="lbc-client-finance">
+                <header class="lbc-client-finance-header"><div><p class="lbc-client-finance-eyebrow">FINANCE</p><h2>My Payments</h2><p>${clientName ? `Payment information for ${escapeHTML(clientName)}.` : 'Your payment information, verified payments and official receipts.'}</p></div>${currencies.length > 1 && !loading && !unavailable ? `<label class="lbc-client-finance-currency"><span>Currency</span><select data-finance-currency aria-label="Choose payment currency">${currencies.map(code => `<option value="${escapeHTML(code)}" ${code === currency ? 'selected' : ''}>${escapeHTML(code)}</option>`).join('')}</select></label>` : ''}</header>
+                ${stateMessage}
+                ${!loading && !unavailable ? `<section class="lbc-client-finance-balance-card" aria-label="Payment summary"><div class="lbc-client-finance-balance-values">${summaryMarkup}</div></section>` : ''}
+                ${otherBalances.length && !loading && !unavailable ? `<p class="lbc-client-finance-other-currency">You also have an outstanding balance in ${otherBalances.map(code => `${escapeHTML(code)} ${escapeHTML(formatAmount(financial.totals[code].outstanding, code))}`).join(' · ')}. Select that currency to view its payment requests.</p>` : ''}
+                ${!loading && !unavailable ? `<div class="lbc-client-finance-primary-grid">
+                    <section class="lbc-client-finance-panel"><div class="lbc-client-finance-section-heading"><div><p>${financeIcon('requests')} PAYMENT REQUESTS</p><h3>Requests requiring attention</h3></div><span>${requests.length}</span></div><div class="lbc-client-finance-request-list">${currency ? renderOutstandingRequests(requests) : '<div class="lbc-client-finance-empty-state"><strong>No payment required</strong><p>New payment requests will appear here when applicable.</p></div>'}</div></section>
+                    <section class="lbc-client-finance-panel lbc-client-finance-latest"><div class="lbc-client-finance-section-heading"><div><p>${financeIcon('latest')} RECENT ACTIVITY</p><h3>Latest payment</h3></div></div>${latestPayment ? `<div class="lbc-client-finance-latest-content"><strong>${escapeHTML(latestPayment.transactionTitle || latestPayment.description || latestPayment.service || 'Payment received')}</strong><span>${escapeHTML(formatDate(latestPayment.paymentDate || latestPayment.verifiedAt || latestPayment.createdAt))}</span><b>${escapeHTML(formatAmount(latestPayment.amount, currency))}</b><small class="is-verified">Verified</small></div>` : '<div class="lbc-client-finance-history-empty"><strong>No verified payments yet.</strong></div>'}</section>
                 </div>
-
-                ${state.servicePaymentError ? `<p role="alert" class="lbc-client-finance-payment-error">Service payment information could not be loaded: ${escapeHTML(state.servicePaymentError)}</p>` : ""}
-
-
-                <section
-                    class="lbc-client-finance-balance-card"
-                >
-
-                    <div
-                        class="lbc-client-finance-balance-heading"
-                    >
-
-                        <span>
-                            OUTSTANDING BALANCE
-                        </span>
-
-                    </div>
-
-
-                    <div
-                        class="lbc-client-finance-balance-values"
-                    >
-
-                        ${renderCurrencyTotals(
-                            outstandingTotals
-                        )}
-
-                    </div>
-
-                </section>
-
-
-                         ${
-                    outstandingRequests.length
-                        ? `
-                            <section
-                                class="lbc-client-finance-section"
-                            >
-
-                                <div
-                                    class="lbc-client-finance-section-heading"
-                                >
-
-                                    <div>
-
-                                        <p>
-                                            PAYMENT REQUESTS
-                                        </p>
-
-                                        <h3>
-                                            Outstanding payments
-                                        </h3>
-
-                                    </div>
-
-                                    <span>
-                                        ${outstandingRequests.length}
-                                    </span>
-
-                                </div>
-
-
-                                <div
-                                    class="lbc-client-finance-request-list"
-                                >
-
-                                    ${renderOutstandingRequests(
-                                        outstandingRequests
-                                    )}
-
-                                </div>
-
-                            </section>
-                        `
-                        : ""
-                }
-
-
-                <section
-                    class="lbc-client-finance-history-section"
-                >
-
-                    <button
-                        type="button"
-                        class="lbc-client-finance-history-toggle"
-                        data-finance-action="toggle-history"
-                        aria-expanded="${state.historyOpen ? "true" : "false"}"
-                    >
-
-                        <span>
-                            View Payment History
-                        </span>
-
-                        <span
-                            class="lbc-client-finance-history-toggle-icon"
-                        >
-                            ${state.historyOpen ? "−" : "+"}
-                        </span>
-
-                    </button>
-
-
-                    <div
-                        class="lbc-client-finance-history-panel"
-                        data-finance-history-panel
-                        ${
-                            state.historyOpen
-                                ? ""
-                                : "hidden"
-                        }
-                    >
-
-                        <div
-                            class="lbc-client-finance-section-heading"
-                        >
-
-                            <div>
-
-                                <p>
-                                    PAYMENT HISTORY
-                                </p>
-
-                                <h3>
-                                    Confirmed payments
-                                </h3>
-
-                            </div>
-
-                        </div>
-
-
-                        ${renderPaymentHistory()}
-
-
-                        <div
-                            class="lbc-client-finance-receipts-section"
-                        >
-
-                            <div
-                                class="lbc-client-finance-section-heading"
-                            >
-
-                                <div>
-
-                                    <p>
-                                        RECEIPTS
-                                    </p>
-
-                                    <h3>
-                                        Official receipts
-                                    </h3>
-
-                                </div>
-
-                            </div>
-
-
-                            ${renderReceipts()}
-
-                        </div>
-
-                    </div>
-
-                </section>
-
-            </div>
-
-        `;
-
-
-        bindEvents(
-            container
-        );
-
-
+                <section class="lbc-client-finance-disclosure"><button type="button" class="lbc-client-finance-history-toggle" data-finance-action="toggle-history" aria-expanded="${state.historyOpen}"><span class="lbc-client-finance-disclosure-label"><strong>${financeIcon('history')} Payment History</strong><small>${paymentCount} ${paymentCount === 1 ? 'verified payment' : 'verified payments'}${currency ? ` · ${escapeHTML(currency)}` : ''}</small></span><span class="lbc-client-finance-history-toggle-icon">${state.historyOpen ? '−' : '+'}</span></button><div class="lbc-client-finance-history-panel" data-finance-history-panel ${state.historyOpen ? '' : 'hidden'}>${currency ? renderPaymentHistory(currency) : '<div class="lbc-client-finance-history-empty"><strong>No verified payments yet.</strong></div>'}</div></section>
+                <section class="lbc-client-finance-disclosure"><button type="button" class="lbc-client-finance-history-toggle" data-finance-action="toggle-receipts" aria-expanded="${state.receiptsOpen}"><span class="lbc-client-finance-disclosure-label"><strong>${financeIcon('receipt')} Official Receipts</strong><small>${receiptCount} ${receiptCount === 1 ? 'available receipt' : 'available receipts'}${currency ? ` · ${escapeHTML(currency)}` : ''}</small></span><span class="lbc-client-finance-history-toggle-icon">${state.receiptsOpen ? '−' : '+'}</span></button><div class="lbc-client-finance-history-panel" data-finance-receipts-panel ${state.receiptsOpen ? '' : 'hidden'}>${currency ? renderReceipts(currency) : '<div class="lbc-client-finance-history-empty"><strong>No official receipts are available yet.</strong></div>'}</div></section>
+                <section class="lbc-client-finance-disclosure"><button type="button" class="lbc-client-finance-history-toggle" data-finance-action="toggle-information" aria-expanded="${state.informationOpen}"><span class="lbc-client-finance-disclosure-label"><strong>${financeIcon('information')} Payment Information</strong><small>How payments are handled</small></span><span class="lbc-client-finance-history-toggle-icon">${state.informationOpen ? '−' : '+'}</span></button><div class="lbc-client-finance-history-panel lbc-client-finance-information" data-finance-information-panel ${state.informationOpen ? '' : 'hidden'}><p>Use the payment instructions attached to each active request. Payment is made externally and recorded only after verification by our Finance team.</p><p>If instructions are unavailable, contact Support for assistance.</p></div></section>
+                <aside class="lbc-client-finance-assistance"><div><strong>Payment assistance</strong><p>Contact our team for help with your payments.</p></div><a href="https://wa.me/4915754780010" target="_blank" rel="noopener noreferrer" class="lbc-client-finance-support">Contact Support</a></aside>
+                ` : ''}
+            </div>`;
+        bindEvents(container);
         return getState();
-
     }
 
 
@@ -2491,89 +1829,55 @@
        EVENT BINDING
     ========================================================= */
 
-function bindEvents(
-    container
-) {
+function bindEvents(container) {
+    const bindToggle = (action, key) => {
+        const button = container.querySelector(`[data-finance-action="${action}"]`);
+        if (!button) return;
+        button.addEventListener('click', () => {
+            state[key] = !state[key];
+            render(state.container, state);
+        });
+    };
+    bindToggle('toggle-history', 'historyOpen');
+    bindToggle('toggle-receipts', 'receiptsOpen');
+    bindToggle('toggle-information', 'informationOpen');
 
-    const toggle =
-        container.querySelector(
-            '[data-finance-action="toggle-history"]'
-        );
+    const currencySelect = container.querySelector('[data-finance-currency]');
+    if (currencySelect) currencySelect.addEventListener('change', () => {
+        state.selectedCurrency = currencySelect.value;
+        render(state.container, state);
+    });
 
+    container.querySelectorAll('[data-finance-action="toggle-instructions"]').forEach(button => {
+        button.addEventListener('click', () => {
+            const id = button.getAttribute('data-request-id') || '';
+            state.expandedInstructionId = state.expandedInstructionId === id ? '' : id;
+            render(state.container, state);
+        });
+    });
 
-    if (toggle) {
-
-        toggle.addEventListener(
-            "click",
-            function () {
-
-                state.historyOpen =
-                    !state.historyOpen;
-
-
-                render(
-                    state.container,
-                    state
-                );
-
+    container.querySelectorAll('[data-finance-action="copy"]').forEach(button => {
+        button.addEventListener('click', async () => {
+            try {
+                await navigator.clipboard.writeText(button.getAttribute('data-copy-value') || '');
+                showMessage('Payment reference copied.');
+            } catch (error) {
+                showMessage('Could not copy the payment reference. Please select and copy it manually.', true);
             }
-        );
+        });
+    });
 
-    }
+    const retry = container.querySelector('[data-finance-action="retry"]');
+    if (retry) retry.addEventListener('click', () => window.dispatchEvent(new CustomEvent('lordbless:client-finance-retry')));
 
-
-    /* =========================================================
-       RECEIPT ACTIONS
-    ========================================================= */
-
-    container
-        .querySelectorAll(
-            '[data-finance-action="view-receipt"]'
-        )
-        .forEach(
-            function (button) {
-
-                button.addEventListener(
-                    "click",
-                    function () {
-
-                        viewReceipt(
-                            button.getAttribute(
-                                "data-receipt-id"
-                            )
-                        );
-
-                    }
-                );
-
-            }
-        );
-
-
-    container
-        .querySelectorAll(
-            '[data-finance-action="download-receipt"]'
-        )
-        .forEach(
-            function (button) {
-
-                button.addEventListener(
-                    "click",
-                    function () {
-
-                        downloadReceipt(
-                            button.getAttribute(
-                                "data-receipt-id"
-                            )
-                        );
-
-                    }
-                );
-
-            }
-        );
-
+    container.querySelectorAll('[data-finance-action="view-receipt"]').forEach(button => {
+        button.addEventListener('click', () => viewReceipt(button.getAttribute('data-receipt-id')));
+    });
+    container.querySelectorAll('[data-finance-action="download-receipt"]').forEach(button => {
+        button.addEventListener('click', () => downloadReceipt(button.getAttribute('data-receipt-id')));
+    });
 }
+
 
 /* =========================================================
    VIEW RECEIPT
@@ -2623,508 +1927,44 @@ function viewReceipt(
    RECEIPT VIEWER
 ========================================================= */
 
-function openReceiptViewer(
-    receipt
-) {
-
-    if (!receipt) {
-        return;
-    }
-
-
-    const existing =
-        document.querySelector(
-            ".lbc-client-receipt-viewer"
-        );
-
-
-    if (existing) {
-        existing.remove();
-    }
-
-
-    const receiptNumber =
-        receipt.receiptNumber ||
-        receipt.receipt_number ||
-        "Official Receipt";
-
-
-    const amount =
-        receipt.amount ??
-        receipt.totalPaid ??
-        receipt.total_paid ??
-        0;
-
-
-    const currency =
-        receipt.currency ||
-        "EUR";
-
-
-    const clientName =
-        receipt.clientName ||
-        receipt.client_name ||
-        state.client?.fullName ||
-        state.client?.name ||
-        "—";
-
-
-    const clientId =
-        receipt.clientCode ||
-        receipt.client_code ||
-        state.client?.clientCode ||
-        state.client?.client_code ||
-        receipt.clientId ||
-        receipt.client_id ||
-        state.client?.id ||
-        "—";
-
-
-    const journey =
-        receipt.transactionTitle ||
-        receipt.transaction_title ||
-        receipt.service ||
-        "—";
-
-
-    const destination =
-        receipt.destination ||
-        "—";
-
-
-    const paymentDate =
-        receipt.paymentDate ||
-        receipt.payment_date ||
-        receipt.paidAt ||
-        receipt.paid_at ||
-        receipt.issuedAt ||
-        receipt.issued_at ||
-        null;
-
-
-    const paymentMethod =
-        receipt.paymentMethod ||
-        receipt.payment_method ||
-        "—";
-
-
-    const paymentReference =
-        receipt.paymentReference ||
-        receipt.payment_reference ||
-        receipt.transactionReference ||
-        receipt.transaction_reference ||
-        "—";
-
-    const paymentRequestReference = receipt.paymentRequestReference || receipt.payment_request_reference || "—";
-    const verifiedAt = receipt.verifiedAt || receipt.verified_at || null;
-    const verifiedByName = receipt.verifiedByName || receipt.verified_by_name || "—";
-
-
-    const description =
-        receipt.description ||
-        receipt.serviceDescription ||
-        receipt.service_description ||
-        "Payment received";
-
-
-    const issuedAt =
-        receipt.issuedAt ||
-        receipt.issued_at ||
-        null;
-
-
-    const overlay =
-        document.createElement(
-            "div"
-        );
-
-
-    overlay.className =
-        "lbc-client-receipt-viewer";
-
-
+function openReceiptViewer(receipt) {
+    if (!receipt) return;
+    document.querySelector('.lbc-client-receipt-viewer')?.remove();
+    const value = (...items) => items.find(item => item !== undefined && item !== null && String(item).trim() !== '');
+    const receiptNumber = value(receipt.receiptNumber, receipt.receipt_number, 'Official receipt');
+    const issuedAt = value(receipt.issuedAt, receipt.issued_at, receipt.createdAt, receipt.created_at);
+    const paymentDate = value(receipt.paymentDate, receipt.payment_date, receipt.paidAt, receipt.paid_at);
+    const fields = [
+        ['Client', value(receipt.clientName, receipt.client_name, state.client?.fullName, state.client?.name)],
+        ['Client ID', value(receipt.clientCode, receipt.client_code, state.client?.clientCode, state.client?.client_code)],
+        ['Service', value(receipt.description, receipt.serviceDescription, receipt.service_description, receipt.transactionTitle, receipt.transaction_title, receipt.service)],
+        ['Payment date', paymentDate ? formatDate(paymentDate) : 'Date unavailable'],
+        ['Payment method', value(receipt.paymentMethod, receipt.payment_method)],
+        ['Payment reference', value(receipt.paymentReference, receipt.payment_reference, receipt.transactionReference, receipt.transaction_reference)],
+        ['Payment request', value(receipt.paymentRequestReference, receipt.payment_request_reference)]
+    ].filter(([, field]) => field).map(([label, field]) => `<div><span>${escapeHTML(label)}</span><strong>${escapeHTML(field)}</strong></div>`).join('');
+    const amount = Number(receipt.amount ?? receipt.receivedAmount ?? 0);
+    const currency = getPaymentCurrency(receipt);
+    const overlay = document.createElement('div');
+    overlay.className = 'lbc-client-receipt-viewer';
     overlay.innerHTML = `
-
-        <div
-            class="lbc-client-receipt-viewer-backdrop"
-            data-receipt-close
-        ></div>
-
-
-        <div
-            class="lbc-client-receipt-viewer-card"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Official receipt"
-        >
-
-            <button
-                type="button"
-                class="lbc-client-receipt-viewer-close"
-                data-receipt-close
-                aria-label="Close receipt"
-            >
-                ×
-            </button>
-
-
-            <div
-                class="lbc-client-receipt-document"
-                id="lbc-client-receipt-document"
-            >
-
-                <div
-                    class="lbc-client-receipt-header"
-                >
-
-                    <div>
-
-                        <div
-                            class="lbc-client-receipt-brand"
-                        >
-                            <img
-                                src="../images/service-images/lordbless-header-logo.png"
-                                alt="LORDBLESS CONSULTANCY"
-                                class="lbc-client-receipt-logo"
-                            >
-
-                            <strong>
-                                LORDBLESS CONSULTANCY
-                            </strong>
-                        </div>
-
-                    </div>
-
-
-                    <div
-                        class="lbc-client-receipt-title"
-                    >
-
-                        <strong>
-                            OFFICIAL PAYMENT RECEIPT
-                        </strong>
-
-                        <span>
-                            Receipt No.
-                        </span>
-
-                        <b>
-                            ${escapeHTML(
-                                receiptNumber
-                            )}
-                        </b>
-
-                        <small>
-                            Issued
-                            ${escapeHTML(
-                                formatDate(
-                                    issuedAt
-                                )
-                            )}
-                        </small>
-
-                    </div>
-
-                </div>
-
-
-                <div
-                    class="lbc-client-receipt-section"
-                >
-
-                    <h4>
-                        PAYMENT DETAILS
-                    </h4>
-
-
-                    <div
-                        class="lbc-client-receipt-grid"
-                    >
-
-                        <div>
-                            <span>CLIENT</span>
-                            <strong>
-                                ${escapeHTML(
-                                    clientName
-                                )}
-                            </strong>
-                        </div>
-
-
-                        <div>
-                            <span>CLIENT ID</span>
-                            <strong>
-                                ${escapeHTML(
-                                    clientId
-                                )}
-                            </strong>
-                        </div>
-
-
-                        <div>
-                            <span>JOURNEY</span>
-                            <strong>
-                                ${escapeHTML(
-                                    journey
-                                )}
-                            </strong>
-                        </div>
-
-
-                        <div>
-                            <span>DESTINATION</span>
-                            <strong>
-                                ${escapeHTML(
-                                    destination
-                                )}
-                            </strong>
-                        </div>
-
-
-                        <div>
-                            <span>PAYMENT DATE</span>
-                            <strong>
-                                ${escapeHTML(
-                                    formatDate(
-                                        paymentDate
-                                    )
-                                )}
-                            </strong>
-                        </div>
-
-
-                        <div>
-                            <span>PAYMENT METHOD</span>
-                            <strong>
-                                ${escapeHTML(
-                                    paymentMethod
-                                )}
-                            </strong>
-                        </div>
-
-
-                        <div>
-                            <span>PAYMENT REFERENCE</span>
-                            <strong>
-                                ${escapeHTML(
-                                    paymentReference
-                                )}
-                            </strong>
-                        </div>
-
-                        <div>
-                            <span>PAYMENT REQUEST REFERENCE</span>
-                            <strong>${escapeHTML(paymentRequestReference)}</strong>
-                        </div>
-
-                        <div>
-                            <span>VERIFIED BY</span>
-                            <strong>${escapeHTML(verifiedByName)}</strong>
-                        </div>
-
-                        <div>
-                            <span>VERIFICATION DATE</span>
-                            <strong>${escapeHTML(formatDate(verifiedAt))}</strong>
-                        </div>
-
-                    </div>
-
-                </div>
-
-                <div
-                    class="lbc-client-receipt-amount"
-                >
-
-                    <div>
-
-                        <span>
-                            AMOUNT PAID
-                        </span>
-
-                        <strong>
-                            ${escapeHTML(
-                                formatAmount(
-                                    amount,
-                                    currency
-                                )
-                            )}
-                        </strong>
-
-                    </div>
-
-
-                    <span
-                        class="lbc-client-receipt-paid"
-                    >
-                        ✓ PAID
-                    </span>
-
-                </div>
-
-
-                <div
-                    class="lbc-client-receipt-section"
-                >
-
-                    <h4>
-                        DESCRIPTION
-                    </h4>
-
-                    <p
-                        class="lbc-client-receipt-description"
-                    >
-                        ${escapeHTML(
-                            description
-                        )}
-                    </p>
-
-                </div>
-
-
-                <div
-                    class="lbc-client-receipt-authentication"
-                >
-
-                    <span>
-                        PAID
-                    </span>
-
-                    <div>
-
-                        <strong>
-                            Payment received
-                        </strong>
-
-                        <small>
-                            Payment received and recorded by
-                            LORDBLESS CONSULTANCY.
-                        </small>
-
-                    </div>
-
-                </div>
-
-
-                <div
-                    class="lbc-client-receipt-electronic-note"
-                >
-                    This receipt was electronically generated.
-                    No physical signature is required.
-                </div>
-
-            </div>
-
-
-            <div
-                class="lbc-client-receipt-viewer-actions"
-            >
-
-                <button
-                    type="button"
-                    class="lbc-client-receipt-viewer-button secondary"
-                    data-receipt-close
-                >
-                    CLOSE
-                </button>
-
-
-                <button
-                    type="button"
-                    class="lbc-client-receipt-viewer-button"
-                    data-receipt-print
-                >
-                    DOWNLOAD / SAVE PDF
-                </button>
-
-            </div>
-
-        </div>
-
-    `;
-
-
-    document.body.appendChild(
-        overlay
-    );
-
-
-    /* =========================================================
-       CLOSE
-    ========================================================= */
-
-    const close =
-        function () {
-
-            overlay.remove();
-
-        };
-
-
-    overlay
-        .querySelectorAll(
-            "[data-receipt-close]"
-        )
-        .forEach(
-            function (element) {
-
-                element.addEventListener(
-                    "click",
-                    close
-                );
-
-            }
-        );
-
-
-    /* =========================================================
-       PRINT / SAVE PDF
-    ========================================================= */
-
-    const printButton =
-        overlay.querySelector(
-            "[data-receipt-print]"
-        );
-
-
-    if (printButton) {
-
-        printButton.addEventListener(
-            "click",
-            function () {
-
-                printReceipt(
-                    receipt
-                );
-
-            }
-        );
-
-    }
-
-
-    document.addEventListener(
-        "keydown",
-        function receiptEscapeHandler(
-            event
-        ) {
-
-            if (
-                event.key ===
-                "Escape"
-            ) {
-
-                close();
-
-                document.removeEventListener(
-                    "keydown",
-                    receiptEscapeHandler
-                );
-
-            }
-
-        }
-    );
-
+        <div class="lbc-client-receipt-viewer-backdrop" data-receipt-close></div>
+        <section class="lbc-client-receipt-viewer-card" role="dialog" aria-modal="true" aria-label="Official payment receipt">
+            <button type="button" class="lbc-client-receipt-viewer-close" data-receipt-close aria-label="Close receipt">×</button>
+            <article class="lbc-client-receipt-document" id="lbc-client-receipt-document">
+                <header class="lbc-client-receipt-header"><img src="../images/service-images/lordbless-header-logo.png" alt="LORDBLESS CONSULTANCY" class="lbc-client-receipt-logo"><div class="lbc-client-receipt-title"><strong>Official Payment Receipt</strong><span>Receipt No.</span><b>${escapeHTML(receiptNumber)}</b><small>Issued ${escapeHTML(issuedAt ? formatDate(issuedAt) : 'Date unavailable')}</small></div></header>
+                <section class="lbc-client-receipt-amount"><div><span>Amount received</span><strong>${escapeHTML(formatAmount(amount, currency))}</strong></div><span class="lbc-client-receipt-paid">Verified</span></section>
+                <section class="lbc-client-receipt-section"><h4>Payment details</h4><div class="lbc-client-receipt-grid">${fields}</div></section>
+                <footer class="lbc-client-receipt-footer"><strong>Connecting People. Moving Possibilities.</strong><span>Thank you for your payment.</span></footer>
+            </article>
+            <div class="lbc-client-receipt-viewer-actions"><button type="button" class="lbc-client-receipt-viewer-button secondary" data-receipt-close>Close</button><button type="button" class="lbc-client-receipt-viewer-button" data-receipt-print>Print / Save as PDF</button></div>
+        </section>`;
+    document.body.appendChild(overlay);
+    const close = () => { overlay.remove(); document.removeEventListener('keydown', onKeydown); };
+    const onKeydown = event => { if (event.key === 'Escape') close(); };
+    overlay.querySelectorAll('[data-receipt-close]').forEach(button => button.addEventListener('click', close));
+    overlay.querySelector('[data-receipt-print]')?.addEventListener('click', () => printReceipt(receipt));
+    document.addEventListener('keydown', onKeydown);
 }
 
 
@@ -3178,531 +2018,29 @@ function downloadReceipt(
    Save as PDF / Printer
 ========================================================= */
 
-function printReceipt(
-    receipt
-) {
-
-    const receiptNumber =
-        receipt.receiptNumber ||
-        receipt.receipt_number ||
-        "Official Receipt";
-
-
-    const amount =
-        receipt.amount ??
-        receipt.totalPaid ??
-        receipt.total_paid ??
-        0;
-
-
-    const currency =
-        receipt.currency ||
-        "EUR";
-
-
-    const clientName =
-        receipt.clientName ||
-        receipt.client_name ||
-        state.client?.fullName ||
-        state.client?.name ||
-        "—";
-
-
-    const clientId =
-        receipt.clientCode ||
-        receipt.client_code ||
-        state.client?.clientCode ||
-        state.client?.client_code ||
-        receipt.clientId ||
-        receipt.client_id ||
-        state.client?.id ||
-        "—";
-
-
-    const journey =
-        receipt.transactionTitle ||
-        receipt.transaction_title ||
-        receipt.service ||
-        "—";
-
-
-    const destination =
-        receipt.destination ||
-        "—";
-
-
-    const paymentDate =
-        receipt.paymentDate ||
-        receipt.payment_date ||
-        receipt.paidAt ||
-        receipt.paid_at ||
-        receipt.issuedAt ||
-        receipt.issued_at ||
-        null;
-
-
-    const paymentMethod =
-        receipt.paymentMethod ||
-        receipt.payment_method ||
-        "—";
-
-
-    const paymentReference =
-        receipt.paymentReference ||
-        receipt.payment_reference ||
-        receipt.transactionReference ||
-        receipt.transaction_reference ||
-        "—";
-
-
-    const description =
-        receipt.description ||
-        receipt.serviceDescription ||
-        receipt.service_description ||
-        "Payment received";
-
-
-    const issuedAt =
-        receipt.issuedAt ||
-        receipt.issued_at ||
-        null;
-
-
-    const printWindow =
-        window.open(
-            "",
-            "_blank",
-            "width=900,height=1000"
-        );
-
-
-    if (!printWindow) {
-
-        showMessage(
-            "Please allow pop-ups to download the receipt.",
-            true
-        );
-
-        return;
-
-    }
-
-
+function printReceipt(receipt) {
+    const value = (...items) => items.find(item => item !== undefined && item !== null && String(item).trim() !== '');
+    const receiptNumber = value(receipt.receiptNumber, receipt.receipt_number, 'Official receipt');
+    const issuedAt = value(receipt.issuedAt, receipt.issued_at, receipt.createdAt, receipt.created_at);
+    const paymentDate = value(receipt.paymentDate, receipt.payment_date, receipt.paidAt, receipt.paid_at);
+    const fields = [
+        ['Client', value(receipt.clientName, receipt.client_name, state.client?.fullName, state.client?.name)],
+        ['Client ID', value(receipt.clientCode, receipt.client_code, state.client?.clientCode, state.client?.client_code)],
+        ['Service', value(receipt.description, receipt.serviceDescription, receipt.service_description, receipt.transactionTitle, receipt.transaction_title, receipt.service)],
+        ['Payment date', paymentDate ? formatDate(paymentDate) : 'Date unavailable'],
+        ['Payment method', value(receipt.paymentMethod, receipt.payment_method)],
+        ['Payment reference', value(receipt.paymentReference, receipt.payment_reference, receipt.transactionReference, receipt.transaction_reference)],
+        ['Payment request', value(receipt.paymentRequestReference, receipt.payment_request_reference)]
+    ].filter(([, field]) => field).map(([label, field]) => `<div class="field"><span>${escapeHTML(label)}</span><strong>${escapeHTML(field)}</strong></div>`).join('');
+    const amount = Number(receipt.amount ?? receipt.receivedAmount ?? 0);
+    const currency = getPaymentCurrency(receipt);
+    const printWindow = window.open('', '_blank', 'width=760,height=900');
+    if (!printWindow) { showMessage('Please allow pop-ups to print or save this receipt as PDF.', true); return; }
     printWindow.document.open();
-
-
-    printWindow.document.write(`
-
-        <!DOCTYPE html>
-
-        <html>
-
-        <head>
-
-            <meta charset="UTF-8">
-
-            <title>
-                ${escapeHTML(receiptNumber)}
-            </title>
-
-
-            <style>
-
-                * {
-                    box-sizing: border-box;
-                }
-
-                body {
-                    margin: 0;
-                    padding: 30px;
-                    background: #f2f3f5;
-                    font-family:
-                        Arial,
-                        Helvetica,
-                        sans-serif;
-                    color: #24324a;
-                }
-
-                .receipt {
-                    width: 100%;
-                    max-width: 900px;
-                    margin: 0 auto;
-                    background: #ffffff;
-                    padding: 42px;
-                }
-
-                .header {
-                    display: flex;
-                    justify-content: space-between;
-                    gap: 30px;
-                    padding-bottom: 30px;
-                    border-bottom: 1px solid #e5e7eb;
-                }
-
-                .brand-block {
-                    display: flex;
-                    align-items: center;
-                    gap: 14px;
-                }
-
-                .logo {
-                    width: 78px;
-                    height: auto;
-                    object-fit: contain;
-                }
-
-                .brand {
-                    font-size: 25px;
-                    font-weight: 800;
-                    letter-spacing: 1px;
-                }
-
-                .subtitle {
-                    margin-top: 8px;
-                    font-size: 10px;
-                    letter-spacing: 1.5px;
-                    color: #9a8055;
-                }
-
-                .title {
-                    text-align: right;
-                }
-
-                .title strong {
-                    display: block;
-                    font-size: 16px;
-                    letter-spacing: 2px;
-                }
-
-                .title span,
-                .title small {
-                    display: block;
-                    margin-top: 8px;
-                    color: #737b87;
-                }
-
-                .title b {
-                    display: block;
-                    margin-top: 5px;
-                    font-size: 18px;
-                }
-
-                .section {
-                    margin-top: 30px;
-                }
-
-                .section h4 {
-                    margin: 0 0 22px;
-                    font-size: 13px;
-                    letter-spacing: 2px;
-                }
-
-                .grid {
-                    display: grid;
-                    grid-template-columns: 1fr 1fr;
-                    gap: 25px 45px;
-                }
-
-                .grid span,
-                .amount span {
-                    display: block;
-                    font-size: 10px;
-                    letter-spacing: 1.5px;
-                    color: #8a919b;
-                    margin-bottom: 7px;
-                }
-
-                .grid strong {
-                    font-size: 15px;
-                }
-
-                .amount {
-                    margin-top: 35px;
-                    padding: 24px;
-                    border: 1px solid #e5e0d4;
-                    border-radius: 12px;
-                    display: flex;
-                    align-items: center;
-                    justify-content: space-between;
-                }
-
-                .amount strong {
-                    display: block;
-                    font-size: 31px;
-                    margin-top: 5px;
-                }
-
-                .paid {
-                    border: 1px solid #c8c8c8;
-                    border-radius: 30px;
-                    padding: 9px 17px;
-                    font-weight: 700;
-                    letter-spacing: 1.5px;
-                }
-
-                .description {
-                    margin-top: 30px;
-                    padding: 22px;
-                    border: 1px solid #eeeeee;
-                    border-radius: 8px;
-                }
-
-                .authentication {
-                    margin-top: 30px;
-                    display: flex;
-                    gap: 20px;
-                    align-items: center;
-                }
-
-                .authentication > span {
-                    border: 2px solid #24324a;
-                    padding: 9px 16px;
-                    font-weight: 800;
-                    letter-spacing: 2px;
-                }
-
-                .authentication strong,
-                .authentication small {
-                    display: block;
-                }
-
-                .authentication small {
-                    margin-top: 6px;
-                    color: #737b87;
-                }
-
-                .note {
-                    margin-top: 35px;
-                    text-align: center;
-                    color: #777;
-                    font-size: 11px;
-                }
-
-                @media print {
-
-                    body {
-                        padding: 0;
-                        background: white;
-                    }
-
-                    .receipt {
-                        max-width: none;
-                        padding: 25px;
-                    }
-
-                }
-
-            </style>
-
-        </head>
-
-
-        <body>
-
-            <div class="receipt">
-
-                <div class="header">
-
-                    <div class="brand-block">
-
-                        <img
-                            class="logo"
-                            src="../images/service-images/lordbless-header-logo.png"
-                            alt="LORDBLESS CONSULTANCY"
-                        >
-
-                        <div class="brand">
-                            LORDBLESS CONSULTANCY
-                        </div>
-
-                    </div>
-
-
-                    <div class="title">
-
-                        <strong>
-                            OFFICIAL PAYMENT RECEIPT
-                        </strong>
-
-                        <span>
-                            Receipt No.
-                        </span>
-
-                        <b>
-                            ${escapeHTML(receiptNumber)}
-                        </b>
-
-                        <small>
-                            Issued ${escapeHTML(
-                                formatDate(
-                                    issuedAt
-                                )
-                            )}
-                        </small>
-
-                    </div>
-
-                </div>
-
-
-                <div class="section">
-
-                    <h4>
-                        PAYMENT DETAILS
-                    </h4>
-
-
-                    <div class="grid">
-
-                        <div>
-                            <span>CLIENT</span>
-                            <strong>
-                                ${escapeHTML(clientName)}
-                            </strong>
-                        </div>
-
-                        <div>
-                            <span>CLIENT ID</span>
-                            <strong>
-                                ${escapeHTML(clientId)}
-                            </strong>
-                        </div>
-
-                        <div>
-                            <span>JOURNEY</span>
-                            <strong>
-                                ${escapeHTML(journey)}
-                            </strong>
-                        </div>
-
-                        <div>
-                            <span>DESTINATION</span>
-                            <strong>
-                                ${escapeHTML(destination)}
-                            </strong>
-                        </div>
-
-                        <div>
-                            <span>PAYMENT DATE</span>
-                            <strong>
-                                ${escapeHTML(
-                                    formatDate(
-                                        paymentDate
-                                    )
-                                )}
-                            </strong>
-                        </div>
-
-                        <div>
-                            <span>PAYMENT METHOD</span>
-                            <strong>
-                                ${escapeHTML(paymentMethod)}
-                            </strong>
-                        </div>
-
-                        <div>
-                            <span>PAYMENT REFERENCE</span>
-                            <strong>
-                                ${escapeHTML(paymentReference)}
-                            </strong>
-                        </div>
-
-                    </div>
-
-                </div>
-
-
-                <div class="amount">
-
-                    <div>
-
-                        <span>
-                            AMOUNT PAID
-                        </span>
-
-                        <strong>
-                            ${escapeHTML(
-                                formatAmount(
-                                    amount,
-                                    currency
-                                )
-                            )}
-                        </strong>
-
-                    </div>
-
-
-                    <div class="paid">
-                        ✓ PAID
-                    </div>
-
-                </div>
-
-
-                <div class="section">
-
-                    <h4>
-                        DESCRIPTION
-                    </h4>
-
-                    <div class="description">
-                        ${escapeHTML(description)}
-                    </div>
-
-                </div>
-
-
-                <div class="authentication">
-
-                    <span>
-                        PAID
-                    </span>
-
-                    <div>
-
-                        <strong>
-                            Payment received
-                        </strong>
-
-                        <small>
-                            Payment received and recorded by
-                            LORDBLESS CONSULTANCY.
-                        </small>
-
-                    </div>
-
-                </div>
-
-
-                <div class="note">
-                    This receipt was electronically generated.
-                    No physical signature is required.
-                </div>
-
-            </div>
-
-        </body>
-
-        </html>
-
-    `);
-
-
+    printWindow.document.write(`<!doctype html><html lang="en"><head><meta charset="UTF-8"><title>${escapeHTML(receiptNumber)}</title><style>
+        @page{size:A4;margin:18mm}*{box-sizing:border-box}body{margin:0;background:#fff;color:#262a28;font:14px/1.5 "Open Sans",Arial,sans-serif}.receipt{width:100%;max-width:620px;margin:12mm auto;padding:24px;border:1px solid #e7e2d9;border-radius:12px}.header{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;padding-bottom:16px;border-bottom:1px solid #e7e2d9}.logo{width:190px;max-width:45%;height:auto;object-fit:contain}.meta{text-align:right}.meta strong,.meta span,.meta small{display:block}.meta strong{text-transform:uppercase;color:#004d3c}.meta span{font-weight:700}.meta small{color:#59635f}.amount{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:18px 0;padding:16px;border-radius:10px;background:#eaf4f0}.amount span,.amount strong{display:block}.amount span{font-size:12px;color:#59635f}.amount strong{font:700 29px/1.2 Montserrat,Arial,sans-serif;color:#004d3c;overflow-wrap:anywhere}.verified{padding:6px 10px;border-radius:99px;background:#d9f3e5;color:#006b54;font-weight:700}.section-title{margin:18px 0 8px;color:#004d3c;font-size:13px;text-transform:uppercase;letter-spacing:.06em}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px}.field{min-width:0;padding:8px 0;border-bottom:1px solid #eee}.field span,.field strong{display:block;overflow-wrap:anywhere}.field span{font-size:11px;color:#59635f}.field strong{font-weight:600}.footer{margin-top:20px;padding-top:12px;border-top:1px solid #e7e2d9;text-align:center}.footer strong,.footer span{display:block}.footer strong{color:#004d3c}.footer span{font-size:12px;color:#59635f}@media print{body{background:white}.receipt{margin:0 auto;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}}@media(max-width:600px){.receipt{padding:16px}.header{flex-direction:column}.meta{text-align:left}.grid{grid-template-columns:1fr}.amount strong{font-size:24px}}
+        </style></head><body><main class="receipt"><header class="header"><img class="logo" src="${escapeHTML(new URL('../images/service-images/lordbless-header-logo.png', window.location.href).href)}" alt="LORDBLESS CONSULTANCY"><div class="meta"><strong>Official Payment Receipt</strong><span>${escapeHTML(receiptNumber)}</span><small>Issued ${escapeHTML(issuedAt ? formatDate(issuedAt) : 'Date unavailable')}</small></div></header><section class="amount"><div><span>Amount received</span><strong>${escapeHTML(formatAmount(amount, currency))}</strong></div><span class="verified">Verified</span></section><h2 class="section-title">Payment details</h2><section class="grid">${fields}</section><footer class="footer"><strong>Connecting People. Moving Possibilities.</strong><span>Thank you for your payment.</span></footer></main><script>window.addEventListener('load',()=>setTimeout(()=>window.print(),250));</script></body></html>`);
     printWindow.document.close();
-
-
-    printWindow.focus();
-
-
-    setTimeout(
-        function () {
-
-            printWindow.print();
-
-        },
-        500
-    );
-
 }
 
 
@@ -4356,7 +2694,16 @@ function printReceipt(
                 state.receipts.slice(),
 
             historyOpen:
-                state.historyOpen
+                state.historyOpen,
+
+            receiptsOpen:
+                state.receiptsOpen,
+
+            informationOpen:
+                state.informationOpen,
+
+            selectedCurrency:
+                state.selectedCurrency
 
         };
 

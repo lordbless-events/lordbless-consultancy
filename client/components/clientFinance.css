@@ -723,3 +723,189 @@
     }
 
 }
+
+/* ============================================================
+   ASSIGNMENT 003C-2B: CLIENT FINANCE REFINEMENT
+   ============================================================ */
+
+#client-portal-app .lbc-client-finance {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 4px 0 calc(28px + env(safe-area-inset-bottom));
+    color: #262a28;
+    font-family: "Open Sans", Arial, sans-serif;
+}
+#client-portal-app .lbc-client-finance-header { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; margin:0 0 14px; }
+#client-portal-app .lbc-client-finance-eyebrow { margin:0 0 4px; color:#006b54; font:700 10px/1.3 "Montserrat",sans-serif; letter-spacing:.12em; }
+#client-portal-app .lbc-client-finance-header h2 { margin:0; color:#004d3c; font:700 27px/1.25 "Montserrat",sans-serif; }
+#client-portal-app .lbc-client-finance-header p:last-child { margin:4px 0 0; color:#59635f; font:400 13px/1.5 "Open Sans",Arial,sans-serif; }
+#client-portal-app .lbc-client-finance-currency { display:flex; align-items:center; gap:8px; color:#59635f; font-size:12px; }
+#client-portal-app .lbc-client-finance-currency select { min-width:105px; min-height:38px; padding:7px 30px 7px 10px; border:1px solid #d6ded9; border-radius:8px; background:#fffdfa; color:#262a28; font:600 13px "Open Sans",Arial,sans-serif; }
+#client-portal-app .lbc-client-finance-balance-card { margin:0 0 12px; padding:18px 22px; border:0; border-radius:14px; background:#004d3c; color:#fff; box-shadow:0 8px 22px rgba(0,77,60,.13); }
+#client-portal-app .lbc-client-finance-balance-values { display:grid; grid-template-columns:minmax(0,45fr) minmax(0,55fr); gap:0; }
+#client-portal-app .lbc-client-finance-summary-primary { display:flex; min-width:0; flex-direction:column; justify-content:center; padding:2px 22px 2px 0; border-right:1px solid rgba(255,255,255,.25); }
+#client-portal-app .lbc-client-finance-summary-primary span { color:#d5e9e1; font:700 11px/1.4 "Montserrat",sans-serif; letter-spacing:.08em; }
+#client-portal-app .lbc-client-finance-icon { display:inline-block; width:17px; height:17px; flex:0 0 17px; vertical-align:middle; }
+#client-portal-app .lbc-client-finance-summary-primary > span,
+#client-portal-app .lbc-client-finance-summary-secondary span { display:flex; align-items:center; gap:7px; }
+#client-portal-app .lbc-client-finance-section-heading p { display:flex; align-items:center; gap:6px; }
+#client-portal-app .lbc-client-finance-disclosure-label strong { display:flex; align-items:center; gap:7px; }
+#client-portal-app .lbc-client-finance-summary-primary strong { margin:4px 0; color:#fff; font:700 clamp(28px,3vw,34px)/1.2 "Montserrat",sans-serif; overflow-wrap:anywhere; }
+#client-portal-app .lbc-client-finance-summary-primary small { color:#e4f0eb; font-size:12px; }
+#client-portal-app .lbc-client-finance-summary-secondary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:center; }
+#client-portal-app .lbc-client-finance-summary-secondary > div { display:flex; min-width:0; flex-direction:column; gap:4px; padding:4px 16px; }
+#client-portal-app .lbc-client-finance-summary-secondary > div + div { border-left:1px solid rgba(255,255,255,.25); }
+#client-portal-app .lbc-client-finance-summary-secondary span { color:#d5e9e1; font-size:12px; }
+#client-portal-app .lbc-client-finance-summary-secondary strong { color:#fff; font:700 clamp(17px,2vw,21px)/1.25 "Montserrat",sans-serif; overflow-wrap:anywhere; }
+#client-portal-app .lbc-client-finance-other-currency { margin:0 0 12px; padding:9px 12px; border:1px solid #f1d8a8; border-radius:9px; background:#fff8e9; color:#6b5124; font-size:12px; line-height:1.45; }
+#client-portal-app .lbc-client-finance-primary-grid { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(260px,.85fr); gap:12px; margin-bottom:12px; }
+#client-portal-app .lbc-client-finance-panel { min-width:0; padding:15px 16px; border:1px solid #e7e2d9; border-radius:13px; background:#fffdfa; box-shadow:0 3px 12px rgba(38,42,40,.04); }
+#client-portal-app .lbc-client-finance-section-heading { gap:10px; margin-bottom:10px; }
+#client-portal-app .lbc-client-finance-section-heading p { color:#006b54; font:700 10px/1.3 "Montserrat",sans-serif; letter-spacing:.08em; }
+#client-portal-app .lbc-client-finance-section-heading h3 { color:#262a28; font:700 16px/1.35 "Montserrat",sans-serif; }
+#client-portal-app .lbc-client-finance-section-heading > span { min-width:25px; height:25px; background:#eaf4f0; color:#006b54; }
+#client-portal-app .lbc-client-finance-request-list { gap:8px; }
+#client-portal-app .lbc-client-finance-request { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:12px 16px; padding:13px 14px; border:1px solid #e7e2d9; border-radius:11px; background:#fff; box-shadow:none; }
+#client-portal-app .lbc-client-finance-request:hover { transform:none; border-color:#cddbd4; box-shadow:0 3px 10px rgba(0,77,60,.05); }
+#client-portal-app .lbc-client-finance-request-heading { gap:5px; }
+#client-portal-app .lbc-client-finance-request-status { padding:4px 8px; background:#fff1e9; color:#a54317; font-size:10px; letter-spacing:0; text-transform:none; }
+#client-portal-app .lbc-client-finance-request-status.is-pending { background:#fff5d9; color:#785510; }
+#client-portal-app .lbc-client-finance-request-status.is-overdue { background:#fff0ee; color:#9c302a; }
+#client-portal-app .lbc-client-finance-request h4 { color:#262a28; font:700 14px/1.4 "Montserrat",sans-serif; overflow-wrap:anywhere; }
+#client-portal-app .lbc-client-finance-request-reference,
+#client-portal-app .lbc-client-finance-request-due { color:#59635f; font-size:11px; opacity:1; overflow-wrap:anywhere; }
+#client-portal-app .lbc-client-finance-request-association { color:#59635f; font-size:11px; line-height:1.4; overflow-wrap:anywhere; }
+#client-portal-app .lbc-client-finance-request-amount { min-width:0; max-width:220px; text-align:right; }
+#client-portal-app .lbc-client-finance-request-amount > span { color:#59635f; font-size:9px; opacity:1; }
+#client-portal-app .lbc-client-finance-request-amount > strong { color:#004d3c; font:700 17px/1.3 "Montserrat",sans-serif; overflow-wrap:anywhere; }
+#client-portal-app .lbc-client-finance-request-breakdown { display:grid; gap:3px; margin-top:6px; color:#59635f; font-size:10px; }
+#client-portal-app .lbc-client-finance-request-breakdown span { display:flex; justify-content:flex-end; gap:5px; }
+#client-portal-app .lbc-client-finance-request-breakdown b { color:#262a28; font-weight:600; }
+#client-portal-app .lbc-client-finance-how-to-pay,
+#client-portal-app .lbc-client-finance-request-copy button,
+#client-portal-app .lbc-client-finance-retry { min-height:34px; margin-top:8px; padding:7px 10px; border:1px solid #006b54; border-radius:7px; background:#fff; color:#006b54; font:700 11px "Open Sans",Arial,sans-serif; cursor:pointer; }
+#client-portal-app .lbc-client-finance-how-to-pay:hover,
+#client-portal-app .lbc-client-finance-request-copy button:hover { background:#eaf4f0; }
+#client-portal-app .lbc-client-finance-request-instructions { grid-column:1/-1; padding:11px 12px; border-radius:9px; background:#f2f7f4; color:#343a37; font-size:12px; overflow-wrap:anywhere; }
+#client-portal-app .lbc-client-finance-request-instructions > strong { color:#004d3c; }
+#client-portal-app .lbc-client-finance-request-instructions p { margin:6px 0; white-space:pre-line; line-height:1.5; }
+#client-portal-app .lbc-client-finance-request-instructions .lbc-client-finance-verification-note { color:#59635f; font-size:11px; }
+#client-portal-app .lbc-client-finance-request-copy { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 10px; }
+#client-portal-app .lbc-client-finance-request-copy span { overflow-wrap:anywhere; }
+#client-portal-app .lbc-client-finance-request-copy button { margin:0; min-height:30px; }
+#client-portal-app .lbc-client-finance-empty-state { display:block; padding:12px 14px; border:1px solid #e7e2d9; border-radius:10px; background:#f5f8f6; }
+#client-portal-app .lbc-client-finance-empty-state strong { color:#006b54; font:700 14px "Montserrat",sans-serif; }
+#client-portal-app .lbc-client-finance-empty-state p { margin:4px 0 0; color:#59635f; opacity:1; font-size:12px; }
+#client-portal-app .lbc-client-finance-latest-content { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px 12px; padding:13px; border-radius:10px; background:#f2f7f4; }
+#client-portal-app .lbc-client-finance-latest-content > strong { grid-column:1/-1; color:#262a28; font:700 14px/1.4 "Montserrat",sans-serif; overflow-wrap:anywhere; }
+#client-portal-app .lbc-client-finance-latest-content > span { color:#59635f; font-size:11px; }
+#client-portal-app .lbc-client-finance-latest-content > b { color:#004d3c; font:700 15px "Montserrat",sans-serif; text-align:right; }
+#client-portal-app .lbc-client-finance-latest-content .is-verified { grid-column:1/-1; width:max-content; padding:4px 8px; border-radius:99px; background:#d9f3e5; color:#006b54; font-size:10px; font-weight:700; }
+#client-portal-app .lbc-client-finance-disclosure { margin-top:9px; }
+#client-portal-app .lbc-client-finance-history-toggle { min-height:56px; padding:8px 14px; border-color:#e7e2d9; border-radius:11px; background:#fffdfa; color:#262a28; }
+#client-portal-app .lbc-client-finance-disclosure-label { display:flex; min-width:0; flex-direction:column; gap:2px; }
+#client-portal-app .lbc-client-finance-disclosure-label strong { color:#004d3c; font:700 14px "Montserrat",sans-serif; }
+#client-portal-app .lbc-client-finance-disclosure-label small { color:#59635f; font:400 11px "Open Sans",Arial,sans-serif; }
+#client-portal-app .lbc-client-finance-history-toggle-icon { flex:0 0 26px; background:#eaf4f0; color:#006b54; }
+#client-portal-app .lbc-client-finance-history-panel { margin-top:7px; padding:14px; border-color:#e7e2d9; border-radius:11px; background:#fffdfa; }
+#client-portal-app .lbc-client-finance-history-panel[hidden] { display:none; }
+#client-portal-app .lbc-client-finance-payment-list { margin:0; }
+#client-portal-app .lbc-client-finance-payment { align-items:flex-start; gap:12px; padding:11px 0; border-color:#eee9e1; }
+#client-portal-app .lbc-client-finance-payment > div strong { color:#262a28; font:700 13px/1.4 "Montserrat",sans-serif; }
+#client-portal-app .lbc-client-finance-payment > div span { color:#59635f; opacity:1; font-size:11px; }
+#client-portal-app .lbc-client-finance-payment > strong { color:#004d3c; font-size:13px; overflow-wrap:anywhere; text-align:right; }
+#client-portal-app .lbc-client-finance-payment-details { margin-top:6px; color:#59635f; font-size:11px; }
+#client-portal-app .lbc-client-finance-payment-details summary { width:max-content; cursor:pointer; color:#006b54; font-weight:700; }
+#client-portal-app .lbc-client-finance-payment-details span { display:block; margin-top:4px; overflow-wrap:anywhere; }
+#client-portal-app .lbc-client-finance-history-empty { padding:12px; background:#f5f8f6; color:#59635f; }
+#client-portal-app .lbc-client-finance-history-empty strong { color:#004d3c; }
+#client-portal-app .lbc-client-finance-receipts { gap:7px; }
+#client-portal-app .lbc-client-finance-receipt { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px 12px; padding:12px; border-color:#e7e2d9; background:#fff; }
+#client-portal-app .lbc-client-finance-receipt > div:first-child > span { color:#006b54; opacity:1; }
+#client-portal-app .lbc-client-finance-receipt > div:first-child > strong { color:#262a28; }
+#client-portal-app .lbc-client-finance-receipt > div:first-child > small { color:#59635f; opacity:1; overflow-wrap:anywhere; }
+#client-portal-app .lbc-client-finance-receipt-meta { align-self:center; }
+#client-portal-app .lbc-client-finance-receipt-meta strong { color:#004d3c; }
+#client-portal-app .lbc-client-finance-receipt-meta span { color:#59635f; opacity:1; }
+#client-portal-app .lbc-client-finance-receipt-actions { grid-column:1/-1; justify-content:flex-start; gap:7px; margin:2px 0 0; padding:8px 0 0; border-color:#e7e2d9; }
+#client-portal-app .lbc-client-finance-receipt-action { min-height:36px; border-color:#006b54; border-radius:7px; padding:8px 11px; background:#006b54; color:#fff; font-size:11px; letter-spacing:0; text-transform:none; }
+#client-portal-app .lbc-client-finance-receipt-action.secondary { background:#fff; color:#006b54; }
+#client-portal-app .lbc-client-finance-information p { margin:0 0 8px; color:#343a37; font-size:13px; line-height:1.55; }
+#client-portal-app .lbc-client-finance-information p:last-child { margin-bottom:0; }
+#client-portal-app .lbc-client-finance-assistance { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:12px; padding:13px 15px; border:1px solid #dcebe3; border-radius:12px; background:#edf6f1; }
+#client-portal-app .lbc-client-finance-assistance strong { color:#004d3c; font:700 14px "Montserrat",sans-serif; }
+#client-portal-app .lbc-client-finance-assistance p { margin:3px 0 0; color:#59635f; font-size:12px; }
+#client-portal-app .lbc-client-finance-support { flex:0 0 auto; display:inline-flex; min-height:38px; align-items:center; justify-content:center; padding:8px 12px; border-radius:8px; background:#006b54; color:#fff; font-size:12px; font-weight:700; text-decoration:none; }
+#client-portal-app .lbc-client-finance-state { margin:0 0 12px; padding:14px 16px; border:1px solid #dcebe3; border-radius:10px; background:#f2f7f4; color:#343a37; font-size:13px; }
+#client-portal-app .lbc-client-finance-state.is-error { border-color:#ead3ce; background:#fff6f4; }
+#client-portal-app .lbc-client-finance-state p { margin:4px 0 0; }
+
+/* Receipt dialog uses stronger specificity than its legacy injected styles. */
+.lbc-client-receipt-viewer .lbc-client-receipt-viewer-card { width:min(650px,100%); max-height:calc(100vh - 32px); overflow:auto; border:1px solid #e7e2d9; border-radius:14px; background:#fcf7ef; }
+.lbc-client-receipt-viewer .lbc-client-receipt-document { max-width:650px; margin:0 auto; padding:22px; border:0; border-radius:0; background:#fffdfa; box-shadow:none; color:#262a28; }
+.lbc-client-receipt-viewer .lbc-client-receipt-header { align-items:center; gap:16px; padding-bottom:12px; }
+.lbc-client-receipt-viewer .lbc-client-receipt-brand { display:block; }
+.lbc-client-receipt-viewer .lbc-client-receipt-brand strong { display:none; }
+.lbc-client-receipt-viewer .lbc-client-receipt-logo { width:190px; max-width:44vw; }
+.lbc-client-receipt-viewer .lbc-client-receipt-title { gap:2px; }
+.lbc-client-receipt-viewer .lbc-client-receipt-title > strong { color:#004d3c; font-size:13px; }
+.lbc-client-receipt-viewer .lbc-client-receipt-title b { overflow-wrap:anywhere; }
+.lbc-client-receipt-viewer .lbc-client-receipt-amount { margin:13px 0; padding:13px 15px; background:#eaf4f0; }
+.lbc-client-receipt-viewer .lbc-client-receipt-amount strong { font-size:28px; color:#004d3c; overflow-wrap:anywhere; }
+.lbc-client-receipt-viewer .lbc-client-receipt-paid { padding:5px 9px; border:0; border-radius:99px; background:#d9f3e5; color:#006b54; font-size:11px; letter-spacing:0; }
+.lbc-client-receipt-viewer .lbc-client-receipt-section { margin:12px 0; padding:0; }
+.lbc-client-receipt-viewer .lbc-client-receipt-section h4 { margin:0 0 6px; color:#004d3c; font-size:11px; }
+.lbc-client-receipt-viewer .lbc-client-receipt-grid { gap:0 18px; }
+.lbc-client-receipt-viewer .lbc-client-receipt-grid > div { padding:7px 0; }
+.lbc-client-receipt-viewer .lbc-client-receipt-grid > div:nth-child(-n+2) { border-top:0; }
+.lbc-client-receipt-viewer .lbc-client-receipt-grid strong { overflow-wrap:anywhere; }
+.lbc-client-receipt-viewer .lbc-client-receipt-footer { display:flex; flex-direction:column; gap:3px; margin-top:12px; padding-top:10px; border-top:1px solid #e7e2d9; text-align:center; }
+.lbc-client-receipt-viewer .lbc-client-receipt-footer strong { color:#004d3c; font-size:12px; }
+.lbc-client-receipt-viewer .lbc-client-receipt-footer span { color:#59635f; font-size:11px; }
+.lbc-client-receipt-viewer .lbc-client-receipt-viewer-actions { padding:10px 16px; }
+.lbc-client-receipt-viewer .lbc-client-receipt-viewer-button { min-height:40px; border-color:#006b54; background:#006b54; color:#fff; }
+.lbc-client-receipt-viewer .lbc-client-receipt-viewer-button.secondary { background:#fff; color:#006b54; }
+
+@media (max-width:900px) {
+    #client-portal-app .lbc-client-finance-primary-grid { grid-template-columns:minmax(0,1fr); }
+}
+@media (max-width:640px) {
+    #client-portal-app .lbc-client-finance { padding:0 0 calc(18px + env(safe-area-inset-bottom)); }
+    #client-portal-app .lbc-client-finance-header { align-items:flex-start; margin-bottom:11px; }
+    #client-portal-app .lbc-client-finance-header h2 { font-size:23px; }
+    #client-portal-app .lbc-client-finance-header p:last-child { font-size:12px; }
+    #client-portal-app .lbc-client-finance-currency { align-items:flex-start; flex-direction:column; gap:3px; font-size:10px; }
+    #client-portal-app .lbc-client-finance-currency select { min-width:82px; min-height:36px; }
+    #client-portal-app .lbc-client-finance-balance-card { padding:14px; border-radius:12px; }
+    #client-portal-app .lbc-client-finance-balance-values { grid-template-columns:minmax(0,1fr); gap:10px; }
+    #client-portal-app .lbc-client-finance-summary-primary { padding:0 0 10px; border-right:0; border-bottom:1px solid rgba(255,255,255,.25); }
+    #client-portal-app .lbc-client-finance-summary-primary strong { font-size:30px; }
+    #client-portal-app .lbc-client-finance-summary-secondary > div { padding:4px 8px; }
+    #client-portal-app .lbc-client-finance-summary-secondary strong { font-size:17px; }
+    #client-portal-app .lbc-client-finance-panel { padding:12px; }
+    #client-portal-app .lbc-client-finance-request { grid-template-columns:minmax(0,1fr); gap:8px; padding:12px; }
+    #client-portal-app .lbc-client-finance-request-amount { width:100%; max-width:none; text-align:left; }
+    #client-portal-app .lbc-client-finance-request-amount > strong { font-size:18px; }
+    #client-portal-app .lbc-client-finance-request-breakdown span { justify-content:flex-start; }
+    #client-portal-app .lbc-client-finance-how-to-pay { margin-top:7px; }
+    #client-portal-app .lbc-client-finance-latest-content { grid-template-columns:minmax(0,1fr) auto; padding:11px; }
+    #client-portal-app .lbc-client-finance-history-toggle { min-height:52px; padding:7px 11px; }
+    #client-portal-app .lbc-client-finance-history-panel { padding:11px; }
+    #client-portal-app .lbc-client-finance-payment { flex-direction:row; gap:9px; }
+    #client-portal-app .lbc-client-finance-payment > strong { max-width:46%; font-size:12px; }
+    #client-portal-app .lbc-client-finance-receipt { grid-template-columns:minmax(0,1fr); }
+    #client-portal-app .lbc-client-finance-receipt-meta { text-align:left; }
+    #client-portal-app .lbc-client-finance-receipt-actions { flex-direction:row; }
+    #client-portal-app .lbc-client-finance-receipt-action { flex:1 1 130px; }
+    #client-portal-app .lbc-client-finance-assistance { align-items:flex-start; flex-direction:column; }
+    #client-portal-app .lbc-client-finance-support { width:100%; }
+    .lbc-client-receipt-viewer { padding:8px; }
+    .lbc-client-receipt-viewer .lbc-client-receipt-viewer-card { max-height:calc(100dvh - 16px); border-radius:12px; }
+    .lbc-client-receipt-viewer .lbc-client-receipt-document { padding:15px; }
+    .lbc-client-receipt-viewer .lbc-client-receipt-header { flex-direction:column; align-items:flex-start; }
+    .lbc-client-receipt-viewer .lbc-client-receipt-title { width:100%; }
+    .lbc-client-receipt-viewer .lbc-client-receipt-grid { grid-template-columns:minmax(0,1fr); }
+    .lbc-client-receipt-viewer .lbc-client-receipt-amount { align-items:flex-start; flex-direction:column; }
+    .lbc-client-receipt-viewer .lbc-client-receipt-amount strong { font-size:25px; }
+    .lbc-client-receipt-viewer .lbc-client-receipt-viewer-actions { position:sticky; bottom:0; background:#fcf7ef; }
+}
