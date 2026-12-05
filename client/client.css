@@ -7779,3 +7779,49 @@ h1, h2, h3, h4, .client-nav-item, .primary-button, .secondary-button { font-fami
     #client-portal-app .mobile-topbar-logo { width: 35vw; }
     #client-portal-app .dashboard-summary-grid { grid-template-columns: minmax(0,1fr); }
 }
+
+#client-portal-app .client-applications-group,
+#client-portal-app .client-applications-history { min-width: 0; margin: 0 0 16px; }
+#client-portal-app .client-applications-group > h3,
+#client-portal-app .client-applications-history > summary { margin: 0 0 10px; color: #004d3c; font: 700 16px/1.35 "Montserrat", sans-serif; }
+#client-portal-app .client-applications-history > summary { cursor: pointer; }
+#client-portal-app .client-applications-history > summary span { display: inline-flex; margin-left: 5px; padding: 2px 7px; border-radius: 999px; background: #e5f4ed; font: 600 12px "Open Sans", Arial, sans-serif; }
+#client-portal-app .client-applications-grid { display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; min-width: 0; }
+#client-portal-app .client-application-card { min-width: 0; padding: 16px; border: 1px solid #e3e7e3; border-radius: 13px; background: #fffdfa; box-shadow: 0 5px 16px rgba(30,52,42,.06); }
+#client-portal-app .client-application-card-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 8px; }
+#client-portal-app .client-application-card-heading h3 { min-width: 0; margin: 0; color: #004d3c; font: 700 17px/1.35 "Montserrat", sans-serif; overflow-wrap: anywhere; }
+#client-portal-app .client-application-status { flex: 0 0 auto; padding: 4px 9px; border-radius: 999px; color: #004d3c; background: #e7f4ec; font-size: 11px; font-weight: 700; }
+#client-portal-app .client-application-status.status-unsuccessful,
+#client-portal-app .client-application-status.status-withdrawn,
+#client-portal-app .client-application-status.status-closed { color: #58615d; background: #eef0ee; }
+#client-portal-app .client-application-organisation { margin: 5px 0 10px; color: #343a37; font-weight: 600; overflow-wrap: anywhere; }
+#client-portal-app .client-application-facts,
+#client-portal-app .client-application-details dl { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px 14px; margin: 0 0 10px; }
+#client-portal-app .client-application-facts > div,
+#client-portal-app .client-application-details dl > div { min-width: 0; }
+#client-portal-app .client-application-card dt,
+#client-portal-app .client-application-update > span { display: block; color: #59635f; font-size: 11px; }
+#client-portal-app .client-application-card dd { margin: 2px 0 0; color: #262a28; font-size: 13px; overflow-wrap: anywhere; }
+#client-portal-app .client-application-update { padding-top: 9px; border-top: 1px solid #e5e9e5; }
+#client-portal-app .client-application-update strong { display: block; margin-top: 2px; font-size: 13px; }
+#client-portal-app .client-application-update p,
+#client-portal-app .client-application-action p { margin: 6px 0 0; overflow-wrap: anywhere; }
+#client-portal-app .client-application-action { margin-top: 10px; padding: 10px; border-left: 3px solid #f46a25; border-radius: 7px; background: #fff5ec; }
+#client-portal-app .client-application-action a { display: inline-block; margin-top: 8px; color: #006b54; font-weight: 700; }
+#client-portal-app .client-application-details { margin-top: 10px; font-size: 12px; }
+#client-portal-app .client-application-details summary { color: #006b54; cursor: pointer; font-weight: 700; }
+#client-portal-app .client-applications-status { padding: 14px; border-radius: 10px; background: #f3f7f4; }
+#client-portal-app .client-applications-status.is-error { color: #9c302a; background: #fff0ee; }
+@media (max-width: 480px) {
+    #client-portal-app .client-application-card { padding: 14px; }
+    #client-portal-app .client-application-facts,
+    #client-portal-app .client-application-details dl { grid-template-columns: minmax(0,1fr); }
+}
+
+/* Keep normal page scrolling on the body/viewport; do not turn html into a
+   separate nested scroll surface. Portal content remains intrinsically sized. */
+html { height: auto; min-height: 100%; }
+body { height: auto; min-height: 100vh; overflow-y: auto; }
+#client-portal-app { height: auto; min-height: 100vh; align-items: stretch; }
+#client-portal-app .client-main-area { height: auto; min-height: 100vh; }
+#client-portal-app .client-content { flex: 1 0 auto; }

@@ -97,7 +97,9 @@
             ? enquiry.services
             : [enquiry.services || enquiry.service].filter(Boolean);
         const identity = services.map(textValue).join(" ").toLowerCase();
-        return Boolean(enquiry.education) || /education|study|university/.test(identity);
+        // Pathway eligibility follows the selected service classification.
+        // Enquiry detail fields can exist on non-Education enquiries too.
+        return /education|study|university/.test(identity);
     }
 
     function serviceSections(enquiry) {
@@ -692,6 +694,7 @@
             ["overview", "Overview"],
             ["onboarding", "Onboarding & Initial Payment"],
             ...(model.canReadProfessionalAssessment ? [["assessment", "Assessments"]] : []),
+            ...(model.canReadApplications && hasLinkedClientRecord ? [["applications", "Applications"]] : []),
             ...(model.canReadFinance ? [["finance", "Finance"]] : []),
             ...(hasJourneyContext ? [["journeys", "Journeys"]] : []),
             ...(isRegistered || (model.canReadDocuments && hasExistingDocuments) ? [["documents", "Documents"]] : []),
@@ -752,6 +755,7 @@
                     <div class="detail-grid"><section class="detail-card full-width"><h3>Portal Onboarding</h3>${renderPortalAccess(model.portalState || model, model.clientId)}</section>${renderAssessment(model, model.clientId) || `<section class="detail-card full-width"><h3>Initial Assessment Payment</h3><p>Finance permission is required to view or manage the initial assessment payment.</p></section>`}</div>
                 </section>
                 ${model.canReadProfessionalAssessment ? `<section class="client-profile-panel" id="client-profile-panel-assessment" role="tabpanel" aria-labelledby="client-profile-tab-assessment" data-client-profile-panel="assessment" hidden>${renderProfessionalAssessments(model)}</section>` : ""}
+                ${model.canReadApplications && hasLinkedClientRecord ? `<section class="client-profile-panel" id="client-profile-panel-applications" role="tabpanel" aria-labelledby="client-profile-tab-applications" data-client-profile-panel="applications" hidden><section class="detail-card full-width"><h3>External Applications</h3><div data-client-applications-panel data-client-id="${escapeClientDetails(model.clientId || client.id)}" data-can-write="${model.canWriteApplications ? "true" : "false"}"><p role="status">Loading applications…</p></div></section></section>` : ""}
                 ${model.canReadFinance ? `<section class="client-profile-panel" id="client-profile-panel-finance" role="tabpanel" aria-labelledby="client-profile-tab-finance" data-client-profile-panel="finance" hidden><p role="status" data-client-finance-loading>Loading client financial profile…</p></section>` : ""}
                 ${hasJourneyContext ? `<section class="client-profile-panel" id="client-profile-panel-journeys" role="tabpanel" aria-labelledby="client-profile-tab-journeys" data-client-profile-panel="journeys" hidden>${journeyPanel}</section>` : ""}
                 ${(isRegistered || (model.canReadDocuments && hasExistingDocuments)) ? `<section class="client-profile-panel" id="client-profile-panel-documents" role="tabpanel" aria-labelledby="client-profile-tab-documents" data-client-profile-panel="documents" hidden>${documentsPanel}</section>` : ""}
@@ -770,6 +774,8 @@
             if (targetClientId && typeof window.openAdminClient === "function") window.openAdminClient(targetClientId);
         });
         const tabButtons = [...container.querySelectorAll("[data-client-profile-tab]")];
+        const tabPanels = [...container.querySelectorAll("[data-client-profile-panel]")];
+        tabPanels.forEach(panel => { panel.tabIndex = 0; });
         const activateTab = button => {
             const selected = button.dataset.clientProfileTab;
             tabButtons.forEach(tab => {
@@ -778,7 +784,7 @@
                 tab.setAttribute("aria-selected", String(active));
                 tab.tabIndex = active ? 0 : -1;
             });
-            container.querySelectorAll("[data-client-profile-panel]").forEach(panel => {
+            tabPanels.forEach(panel => {
                 const active = panel.dataset.clientProfilePanel === selected;
                 panel.hidden = !active;
                 panel.classList.toggle("is-active", active);
