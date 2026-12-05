@@ -7806,6 +7806,8 @@ function renderAdminEnquiryClientView(enquiry, portalState) {
             entryPoint: portalState?.entryPoint || "enquiries",
             assignedJourneys: portalState?.assignedJourneys || getAdminClientJourneys(clientId),
             canReadProfessionalAssessment: hasPermission(getCurrentUser(), "applications.read"),
+            canReadApplications: hasPersistentClient && hasPermission(getCurrentUser(), "applications.read"),
+            canWriteApplications: hasPersistentClient && hasPermission(getCurrentUser(), "applications.write"),
             canReadFinance: hasPermission(getCurrentUser(), "finance.read"),
             canReadJourneys: hasPermission(getCurrentUser(), "journeys.read") || hasPermission(getCurrentUser(), "autos.manage"),
             canWriteJourneys: hasPermission(getCurrentUser(), "journeys.write") || hasPermission(getCurrentUser(), "autos.manage"),
@@ -7852,6 +7854,9 @@ function renderAdminEnquiryClientView(enquiry, portalState) {
 
     if (isSupabaseClientId(clientId) && (hasPermission(getCurrentUser(), "journeys.read") || hasPermission(getCurrentUser(), "autos.manage"))) {
         renderAdminJourneyPanel(clientId);
+    }
+    if (isSupabaseClientId(clientId) && hasPermission(getCurrentUser(), "applications.read")) {
+        renderAdminApplicationsPanel(clientId);
     }
 
     modalContent.querySelector("[data-client-open-documents]")?.addEventListener("click", event => {
@@ -8544,7 +8549,11 @@ function isEducationJourneyEnquiry(enquiry = {}) {
     const services = Array.isArray(enquiry.services)
         ? enquiry.services
         : [enquiry.services || enquiry.service].filter(Boolean);
-    return Boolean(enquiry.education) || services.some(value => /education|study|university/i.test(String(value || "")));
+    return services.some(value => /education|study|university/i.test(String(value || "")));
+}
+
+function isEducationJourneyService(service) {
+    return /education|study|university/i.test(String(service || ""));
 }
 
 async function getJourneyPathwaySnapshot(enquiryId) {
@@ -8604,7 +8613,7 @@ function renderAdminJourneyPanel(clientId) {
                         ${journey.desk
                             ? `<span>Internal team: ${escapeHTML(state.adminIdentity?.desks?.find(item => item.code === journey.desk)?.name || journey.desk)}</span>`
                             : ""}
-                        ${isEducationJourneyPanel && journey.enquiryId && journey.enquiryId === panel.dataset.enquiryId && !isAutosJourneyPanel ? `
+                        ${isEducationJourneyPanel && isEducationJourneyService(journey.service) && journey.enquiryId && journey.enquiryId === panel.dataset.enquiryId ? `
                             <div class="client-journey-pathway" data-journey-pathway="${escapeHTML(journey.id)}">
                                 <strong>Education pathway${journey.pathwayCode ? `: ${escapeHTML((window.LORDBLESS_EDUCATION_PATHWAYS || []).find(item => item.value === journey.pathwayCode)?.label || journey.pathwayCode)}` : " not confirmed"}</strong>
                                 ${canWriteJourneys ? `<form data-confirm-journey-pathway data-journey-id="${escapeHTML(journey.id)}" data-enquiry-id="${escapeHTML(journey.enquiryId)}">
@@ -8615,7 +8624,7 @@ function renderAdminJourneyPanel(clientId) {
                                 ${state.journeyPathwayLoadError && !journey.pathwayCode ? `<p role="alert">The saved pathway could not be read. Check the authenticated pathway_code column access for this Admin role. ${escapeHTML(state.journeyPathwayLoadError)}</p>` : ""}
                             </div>
                         ` : ""}
-                        ${isEducationJourneyPanel && (!journey.enquiryId || journey.enquiryId !== panel.dataset.enquiryId) && !isAutosJourneyPanel ? `<span role="alert">Education pathway requirements are unavailable until this journey is linked to the correct Education enquiry.</span>` : ""}
+                        ${isEducationJourneyPanel && isEducationJourneyService(journey.service) && (!journey.enquiryId || journey.enquiryId !== panel.dataset.enquiryId) ? `<span role="alert">Education pathway requirements are unavailable until this journey is linked to the correct Education enquiry.</span>` : ""}
                         ${!isAutosJourneyPanel && ((journey.stage === "completed") !== (journey.operationalStatus === "completed")) ? `<span role="status">The saved journey stage and operational status do not match. Updating this record will reconcile them.</span>` : ""}
                         <span>Assigned: ${escapeHTML(formatDate(journey.createdAt))}</span>
                         <div class="client-journey-history" data-journey-history="${escapeHTML(journey.id)}" aria-live="polite">Loading journey history...</div>
@@ -8870,6 +8879,125 @@ function renderAdminJourneyPanel(clientId) {
             if (message) message.textContent = error?.message || "Unable to assign journey.";
             if (submit) submit.disabled = false;
         }
+    });
+}
+
+const ADMIN_APPLICATION_TYPES = [
+    ["university_admission", "University or college admission"],
+    ["vocational_training", "Vocational training or Ausbildung"],
+    ["scholarship", "Scholarship"],
+    ["employment", "Employment"],
+    ["professional_recognition", "Professional recognition or licensing"],
+    ["visa", "Visa"],
+    ["immigration_residence", "Immigration or residence"],
+    ["conference_programme", "Conference or international programme"],
+    ["business", "Business-related application"],
+    ["other", "Other"]
+];
+const ADMIN_APPLICATION_STATUSES = [
+    ["preparing", "Preparing"], ["submitted", "Submitted"], ["under_review", "Under review"],
+    ["additional_information_required", "Additional information required"], ["interview_scheduled", "Interview scheduled"],
+    ["successful", "Successful / approved"], ["unsuccessful", "Unsuccessful"], ["withdrawn", "Withdrawn"], ["closed", "Closed"]
+];
+
+function renderAdminApplicationsPanel(clientId) {
+    const panel = Array.from(modalContent.querySelectorAll("[data-client-applications-panel]"))
+        .find(item => item.dataset.clientId === clientId);
+    if (!panel) return;
+    const content = async () => {
+        const { data, error } = await lordblessSupabase.rpc("list_client_applications", { p_client_id: clientId });
+        if (error) throw error;
+        if (!panel.isConnected) return;
+        const result = data && typeof data === "object" ? data : {};
+        const journeys = Array.isArray(result.journeys) ? result.journeys : [];
+        const applications = Array.isArray(result.applications) ? result.applications : [];
+        const history = Array.isArray(result.history) ? result.history : [];
+        const canWrite = panel.dataset.canWrite === "true" && hasPermission(getCurrentUser(), "applications.write");
+        if (!journeys.length) {
+            panel.innerHTML = '<p>No journeys are associated with this client yet. Assign a journey before recording an external application.</p>';
+            return;
+        }
+        const field = (label, name, value = "", type = "text", required = false, extra = "") => `<label>${label}<input name="${name}" type="${type}" value="${escapeHTML(value || "")}" ${required ? "required" : ""} ${extra}></label>`;
+        const select = (label, name, options, value) => `<label>${label}<select name="${name}" required>${options.map(([key, text]) => `<option value="${key}" ${key === value ? "selected" : ""}>${text}</option>`).join("")}</select></label>`;
+        const renderForm = (journey, app = null) => `
+            <form class="admin-application-form" data-admin-application-form data-journey-id="${escapeHTML(journey.id)}" data-application-id="${escapeHTML(app?.id || "")}" hidden>
+                <h5>${app ? "Edit application" : "Add application"} · ${escapeHTML(journey.title || journey.service || "Journey")}</h5>
+                <div class="admin-application-form-grid">
+                    ${field("Application title", "title", app?.title, "text", true, 'maxlength="180"')}
+                    ${select("Application type", "application_type", ADMIN_APPLICATION_TYPES, app?.application_type || "university_admission")}
+                    ${field("Institution, employer or organisation", "institution_name", app?.institution_name, "text", true, 'maxlength="180"')}
+                    ${field("Destination country", "destination_country", app?.destination_country || journey.destination, "text", false, 'maxlength="100"')}
+                    ${field("Application reference (optional)", "application_reference", app?.application_reference, "text", false, 'maxlength="120"')}
+                    ${select("Application status", "status", ADMIN_APPLICATION_STATUSES, app?.status || "preparing")}
+                    ${field("Submission date", "submitted_at", app?.submitted_at, "date")}
+                    ${field("Expected decision date", "expected_decision_at", app?.expected_decision_at, "date")}
+                </div>
+                <label>Client-facing update<textarea name="client_update" rows="2" maxlength="2000">${escapeHTML(app?.client_update || "")}</textarea></label>
+                <label>Action required from client<textarea name="action_required" rows="2" maxlength="1000">${escapeHTML(app?.action_required || "")}</textarea></label>
+                <label>Internal staff notes (confidential)<textarea name="internal_notes" rows="2" maxlength="3000">${escapeHTML(app?.internal_notes || "")}</textarea></label>
+                <label class="admin-application-visible"><input name="client_visible" type="checkbox" ${app?.client_visible === false ? "" : "checked"}> Make this application visible in the Client Portal</label>
+                <div class="admin-application-actions"><button type="submit" class="button button-primary">Save Application</button><button type="button" class="button button-secondary" data-cancel-application>Cancel</button></div>
+                <p data-application-message role="status" aria-live="polite"></p>
+            </form>`;
+        panel.innerHTML = journeys.map(journey => {
+            const journeyApplications = applications.filter(app => app.journey_id === journey.id);
+            return `<section class="admin-application-journey"><header><div><h4>${escapeHTML(journey.title || journey.service || "Client journey")}</h4><p>${escapeHTML([journey.destination, journey.service].filter(Boolean).join(" · ") || "Journey details not recorded")}</p></div>${canWrite ? `<button type="button" class="button button-secondary" data-add-application="${escapeHTML(journey.id)}">Add Application</button>` : ""}</header>
+                ${journeyApplications.length ? journeyApplications.map(app => {
+                    const appHistory = history.filter(item => item.application_id === app.id);
+                    return `<article class="admin-application-card"><div class="admin-application-card-heading"><div><h5>${escapeHTML(app.title)}</h5><p>${escapeHTML(app.institution_name)}${app.destination_country ? ` · ${escapeHTML(app.destination_country)}` : ""}</p></div><span class="admin-application-status">${escapeHTML((ADMIN_APPLICATION_STATUSES.find(([key]) => key === app.status)?.[1]) || app.status)}</span></div>
+                        <div class="admin-application-meta"><span>${escapeHTML((ADMIN_APPLICATION_TYPES.find(([key]) => key === app.application_type)?.[1]) || app.application_type)}</span><span>${app.submitted_at ? `Submitted ${escapeHTML(formatDate(app.submitted_at))}` : "Not submitted"}</span><span>Updated ${escapeHTML(formatDate(app.updated_at))}</span></div>
+                        <details class="admin-application-details"><summary>View application details and history</summary><dl><dt>Reference</dt><dd>${escapeHTML(app.application_reference || "Not recorded")}</dd><dt>Expected decision</dt><dd>${escapeHTML(app.expected_decision_at ? formatDate(app.expected_decision_at) : "Not recorded")}</dd><dt>Client-facing update</dt><dd>${escapeHTML(app.client_update || "None")}</dd><dt>Client action</dt><dd>${escapeHTML(app.action_required || "None")}</dd><dt>Internal notes</dt><dd>${escapeHTML(app.internal_notes || "None")}</dd></dl><h6>Decision and update history</h6>${appHistory.length ? `<ol>${appHistory.map(item => `<li><strong>${item.action === "created" ? "Created" : "Updated"}</strong> · ${escapeHTML(item.reviewer_name)} · ${escapeHTML(formatDate(item.changed_at))}<details><summary>Recorded changes</summary><pre>${escapeHTML(JSON.stringify(item.new_data || {}, null, 2))}</pre></details></li>`).join("")}</ol>` : "<p>No history available.</p>"}</details>
+                        ${canWrite ? `<button type="button" class="button button-secondary" data-edit-application="${escapeHTML(app.id)}">Edit Application</button>${renderForm(journey, app)}` : ""}</article>`;
+                }).join("") : "<p>No applications are recorded for this journey yet.</p>"}
+                ${canWrite ? renderForm(journey) : ""}</section>`;
+        }).join("");
+
+        panel.querySelectorAll("[data-add-application]").forEach(button => button.addEventListener("click", () => {
+            const form = panel.querySelector(`[data-admin-application-form][data-journey-id="${CSS.escape(button.dataset.addApplication)}"][data-application-id=""]`);
+            if (form) { form.hidden = false; form.querySelector('[name="title"]')?.focus(); }
+        }));
+        panel.querySelectorAll("[data-edit-application]").forEach(button => button.addEventListener("click", () => {
+            const form = panel.querySelector(`[data-admin-application-form][data-application-id="${CSS.escape(button.dataset.editApplication)}"]`);
+            if (form) { form.hidden = false; form.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+        }));
+        panel.querySelectorAll("[data-cancel-application]").forEach(button => button.addEventListener("click", () => { button.closest("form")?.reset(); button.closest("form").hidden = true; }));
+        panel.querySelectorAll("[data-admin-application-form]").forEach(form => form.addEventListener("submit", async event => {
+            event.preventDefault();
+            if (!hasPermission(getCurrentUser(), "applications.write")) return;
+            const submit = form.querySelector('[type="submit"]');
+            const message = form.querySelector("[data-application-message]");
+            const values = new FormData(form);
+            submit.disabled = true;
+            if (message) message.textContent = "Saving application…";
+            const dateOrNull = name => String(values.get(name) || "") || null;
+            try {
+                const { error } = await lordblessSupabase.rpc("save_client_application", {
+                    p_client_id: clientId,
+                    p_journey_id: form.dataset.journeyId,
+                    p_application_id: form.dataset.applicationId || null,
+                    p_title: String(values.get("title") || "").trim(),
+                    p_application_type: String(values.get("application_type") || ""),
+                    p_institution_name: String(values.get("institution_name") || "").trim(),
+                    p_destination_country: String(values.get("destination_country") || "").trim(),
+                    p_application_reference: String(values.get("application_reference") || "").trim(),
+                    p_submitted_at: dateOrNull("submitted_at"),
+                    p_status: String(values.get("status") || "preparing"),
+                    p_expected_decision_at: dateOrNull("expected_decision_at"),
+                    p_client_update: String(values.get("client_update") || "").trim(),
+                    p_action_required: String(values.get("action_required") || "").trim(),
+                    p_internal_notes: String(values.get("internal_notes") || "").trim(),
+                    p_client_visible: values.get("client_visible") === "on"
+                });
+                if (error) throw error;
+                renderAdminApplicationsPanel(clientId);
+            } catch (error) {
+                if (message) message.textContent = error?.message || "The application could not be saved.";
+                submit.disabled = false;
+            }
+        }));
+    };
+    content().catch(error => {
+        if (panel.isConnected) panel.innerHTML = `<p role="alert">Applications could not be loaded: ${escapeHTML(error?.message || "Unknown error")}</p>`;
     });
 }
 

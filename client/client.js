@@ -2146,6 +2146,13 @@ function showView(
 
     }
 
+    if (viewName === "applications") {
+        const container = document.getElementById("client-applications-container");
+        if (container && window.LORDBLESS_CLIENT_APPLICATIONS?.render) {
+            void window.LORDBLESS_CLIENT_APPLICATIONS.render(container);
+        }
+    }
+
 
      if (
         viewName === "journeys"

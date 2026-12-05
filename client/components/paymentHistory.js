@@ -1175,7 +1175,7 @@
                         >
 
                             <img
-                                src="../images/service-images/lordbless-header-logo.png"
+                                src="../LORDBLESS_Brand_Assets/PNG/02_Horizontal_No_Tagline.png"
                                 alt="LORDBLESS CONSULTANCY"
                                 class="lbc-client-receipt-logo"
                             >
