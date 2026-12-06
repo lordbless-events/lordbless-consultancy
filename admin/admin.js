@@ -454,6 +454,7 @@ const ADMIN_VIEW_PERMISSIONS = {
     documents: "documents.read",
     autos: "autos.manage",
     finance: "finance.read",
+    digitalProducts: "digital_products.manage",
     assessments: "applications.read",
     stories: "stories.read",
     team: "admin.all",
@@ -2953,6 +2954,9 @@ function renderView(
         finance:
             "Finance",
 
+        digitalProducts:
+            "Digital Products & Resources",
+
         payments:
             "Payments",
 
@@ -3032,6 +3036,14 @@ function renderView(
                 renderPlaceholder("LORDBLESS AUTOS Catalogue", "The catalogue manager could not be loaded.");
             }
 
+            break;
+
+        case "digitalProducts":
+            if (window.LORDBLESS_DIGITAL_PRODUCTS_ADMIN?.render) {
+                void window.LORDBLESS_DIGITAL_PRODUCTS_ADMIN.render(appContent);
+            } else {
+                renderPlaceholder("Digital Products & Resources", "The product management module could not be loaded.");
+            }
             break;
 
         case "finance":

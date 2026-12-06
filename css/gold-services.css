@@ -244,6 +244,28 @@
     .gold-destination-content ul { font-size: 9px; }
 }
 
+/* Small phones need single-column card text to stay legible within their
+   actual content width; this changes only the Gold Services component. */
+@media (max-width: 480px) {
+    .gold-services-page .container { width: min(100% - 28px,560px); }
+    .gold-destination-card { grid-template-columns: minmax(0,1fr); }
+    .gold-destination-card > img { width: 100%; height: 190px; min-height: 0; }
+    .gold-destination-content { padding: 16px; }
+    .gold-destination-title h3 { font-size: 19px; }
+    .gold-destination-content ul { font-size: 12px; }
+    .gold-destination-content .gold-button { min-height: 40px; font-size: 12px; }
+    .gold-hospitality-card { grid-template-columns: minmax(0,1fr); }
+    .gold-hospitality-card > img { width: 100%; height: 190px; min-height: 0; }
+    .gold-hospitality-card > div { padding: 17px; }
+}
+
+@media (max-width: 359px) {
+    .gold-service-grid { grid-template-columns: minmax(0,1fr); }
+    .gold-service-card { min-height: 0; }
+    .gold-header .brand-logo { width: min(43vw,150px); }
+    .gold-page-label { display: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .gold-services-page *, .gold-services-page *::before, .gold-services-page *::after { scroll-behavior: auto!important; transition: none!important; }
 }

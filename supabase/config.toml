@@ -1,0 +1,14 @@
+[functions.get-digital-storefront]
+verify_jwt = false
+
+[functions.submit-digital-product-request]
+verify_jwt = false
+
+[functions.initialize-digital-order]
+verify_jwt = false
+
+[functions.verify-digital-order]
+verify_jwt = false
+
+[functions.paystack-digital-webhook]
+verify_jwt = false
