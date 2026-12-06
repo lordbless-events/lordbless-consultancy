@@ -1,4 +1,4 @@
--- Digital Products & Resources commerce foundation (local review only).
+-- Digital Products & Resources commerce foundation (revised, pending integration review).
 -- Apply after 202612020001-202612020005 and the identity/access migrations.
 -- No products, prices, credentials, or customer data are seeded here.
 begin;
@@ -90,6 +90,21 @@ create table if not exists public.digital_product_promotions (
   created_by uuid references auth.users(id) on delete set null,
   check (ends_at > starts_at)
 );
+-- Reject invalid discounts when promotions are saved.
+create or replace function public.validate_digital_promotion_price()
+returns trigger language plpgsql set search_path = '' as $$
+declare v_price numeric;
+begin
+  select p.price into v_price from public.digital_products p where p.id=new.product_id;
+  if v_price is null or new.promotional_price>v_price then
+    raise exception 'Promotion cannot exceed the product price or apply to an unpriced product.' using errcode='23514';
+  end if;
+  return new;
+end;
+$$;
+create trigger digital_promotion_price_check before insert or update on public.digital_product_promotions
+for each row execute function public.validate_digital_promotion_price();
+
 create index if not exists digital_product_promotions_current_idx on public.digital_product_promotions(product_id, starts_at, ends_at) where is_active;
 
 create table if not exists public.digital_product_orders (
@@ -103,6 +118,7 @@ create table if not exists public.digital_product_orders (
   discount numeric(12,2) not null default 0 check (discount >= 0),
   total numeric(12,2) not null check (total >= 0),
   status text not null default 'pending' check (status in ('pending','paid','failed','refunded','partially_refunded','cancelled')),
+  environment text not null default 'test' check (environment in ('test','live')),
   consent_at timestamptz not null,
   created_at timestamptz not null default now(),
   paid_at timestamptz,
@@ -165,6 +181,7 @@ create table if not exists public.digital_product_receipts (
   currency text not null check (currency = 'GHS'),
   amount_paid numeric(12,2) not null check (amount_paid >= 0),
   payment_reference text not null,
+  environment text not null default 'test' check (environment in ('test','live')),
   payment_method text not null default 'Paystack',
   snapshot jsonb not null default '{}'::jsonb
 );
@@ -219,7 +236,7 @@ create or replace function public.consume_digital_product_rate_limit(p_client_ha
 returns boolean language plpgsql security definer set search_path = '' as $$
 declare count_value integer;
 begin
-  if auth.role()<>'service_role' then raise exception 'Trusted rate-limit processing is required.' using errcode='42501'; end if;
+  if auth.role() is distinct from 'service_role' then raise exception 'Trusted rate-limit processing is required.' using errcode='42501'; end if;
   if p_client_hash !~ '^[0-9a-f]{64}$' or p_endpoint not in ('request','checkout','recovery') or p_limit<1 or p_limit>30 then raise exception 'Invalid rate-limit input.' using errcode='22023'; end if;
   insert into public.digital_product_api_rate_limits(client_hash,endpoint,window_started_at,request_count)
   values(p_client_hash,p_endpoint,pg_catalog.now(),1)
@@ -236,39 +253,39 @@ grant execute on function public.consume_digital_product_rate_limit(text,text,in
 create or replace function public.create_digital_product_order(
   p_name text, p_email text, p_phone text, p_lines jsonb, p_environment text
 ) returns jsonb language plpgsql security definer set search_path = '' as $$
-declare line jsonb; product_row public.digital_products%rowtype; promo_price numeric; unit numeric; line_sum numeric:=0; base_sum numeric:=0; qty integer; order_id uuid:=gen_random_uuid(); order_ref text; pay_ref text; item_id uuid; total_discount numeric; order_total numeric; env_value text;
+declare line jsonb; product_row public.digital_products%rowtype; promo_price numeric; unit numeric; line_sum numeric:=0; base_sum numeric:=0; qty integer; v_order_id uuid:=gen_random_uuid(); order_ref text; pay_ref text; item_id uuid; total_discount numeric; order_total numeric; env_value text;
 begin
-  if auth.role() <> 'service_role' then raise exception 'Trusted order initialization is required.' using errcode='42501'; end if;
+  if auth.role() is distinct from 'service_role' then raise exception 'Trusted order initialization is required.' using errcode='42501'; end if;
   if nullif(btrim(p_name),'') is null or length(p_name)>160 or nullif(btrim(p_email),'') is null or length(p_email)>254
      or p_lines is null or jsonb_typeof(p_lines)<>'array' or jsonb_array_length(p_lines)<1 or jsonb_array_length(p_lines)>20 then
     raise exception 'Customer details and one to twenty product lines are required.' using errcode='22023';
   end if;
   select gateway_environment into env_value from public.digital_product_settings where id=true;
-  if env_value is null or env_value<>p_environment then raise exception 'Payment environment configuration mismatch.' using errcode='23514'; end if;
-  order_ref:='LBC-DP-'||to_char(pg_catalog.now(),'YYYYMMDD')||'-'||upper(substr(replace(order_id::text,'-',''),1,12));
+  if env_value is null or env_value is distinct from p_environment then raise exception 'Payment environment configuration mismatch.' using errcode='23514'; end if;
+  order_ref:='LBC-DP-'||to_char(pg_catalog.now(),'YYYYMMDD')||'-'||upper(substr(replace(v_order_id::text,'-',''),1,12));
   pay_ref:='LBCPAY-'||replace(gen_random_uuid()::text,'-','');
-  insert into public.digital_product_orders(id,order_reference,customer_name,customer_email,customer_phone,currency,subtotal,discount,total,consent_at)
-  values(order_id,order_ref,btrim(p_name),lower(btrim(p_email)),coalesce(btrim(p_phone),''),'GHS',0,0,0,pg_catalog.now());
+  insert into public.digital_product_orders(id,order_reference,customer_name,customer_email,customer_phone,currency,subtotal,discount,total,environment,consent_at)
+  values(v_order_id,order_ref,btrim(p_name),lower(btrim(p_email)),coalesce(btrim(p_phone),''),'GHS',0,0,0,env_value,pg_catalog.now());
   for line in select value from jsonb_array_elements(p_lines) loop
     qty:=nullif(line->>'quantity','')::integer;
     if qty is null or qty<1 or qty>20 then raise exception 'Product quantity must be between one and twenty.' using errcode='22023'; end if;
     select * into product_row from public.digital_products where slug=line->>'slug' and status='published' and published_at<=pg_catalog.now() for share;
-    if not found or product_row.product_type='personalised' or product_row.price is null or product_row.currency<>'GHS' then raise exception 'A selected product is not available for direct checkout.' using errcode='22023'; end if;
-    select pr.promotional_price into promo_price from public.digital_product_promotions pr where pr.product_id=product_row.id and pr.is_active and pr.starts_at<=pg_catalog.now() and pr.ends_at>pg_catalog.now() order by pr.starts_at desc limit 1;
-    if promo_price is not null and promo_price > product_row.price then raise exception 'An active promotion cannot exceed the published catalogue price.' using errcode='23514'; end if;
+    if not found or product_row.product_type<>'ready_made' or product_row.delivery_method<>'protected_download' or product_row.price is null or product_row.price<=0 or not exists(select 1 from public.digital_product_assets a where a.product_id=product_row.id and a.asset_type='protected_file') or product_row.currency<>'GHS' then raise exception 'A selected product is not available for direct checkout.' using errcode='22023'; end if;
+    select pr.promotional_price into promo_price from public.digital_product_promotions pr where pr.product_id=product_row.id and pr.is_active and pr.starts_at<=pg_catalog.now() and pr.ends_at>pg_catalog.now() and pr.promotional_price<=product_row.price order by pr.starts_at desc limit 1;
+    if promo_price is not null and (promo_price > product_row.price or promo_price<=0) then raise exception 'An active promotion cannot exceed the published catalogue price.' using errcode='23514'; end if;
     unit:=coalesce(promo_price,product_row.price);
-    if exists(select 1 from public.digital_product_order_items oi join public.digital_product_orders o on o.id=oi.order_id where o.id=order_id and oi.product_id=product_row.id) then raise exception 'Duplicate product lines are not accepted; combine quantity.' using errcode='22023'; end if;
+    if exists(select 1 from public.digital_product_order_items oi join public.digital_product_orders o on o.id=oi.order_id where o.id=v_order_id and oi.product_id=product_row.id) then raise exception 'Duplicate product lines are not accepted; combine quantity.' using errcode='22023'; end if;
     item_id:=gen_random_uuid();
     insert into public.digital_product_order_items(id,order_id,product_id,product_slug,product_name,product_version,quantity,unit_price,discount,currency,line_total)
-    values(item_id,order_id,product_row.id,product_row.slug,product_row.name,product_row.updated_at,qty,unit,(product_row.price-unit)*qty,'GHS',unit*qty);
+    values(item_id,v_order_id,product_row.id,product_row.slug,product_row.name,product_row.updated_at,qty,product_row.price,(product_row.price-unit)*qty,'GHS',unit*qty);
     base_sum:=base_sum+product_row.price*qty; line_sum:=line_sum+unit*qty;
   end loop;
   if line_sum<=0 or line_sum>500000 then raise exception 'Order total is outside the permitted range.' using errcode='22023'; end if;
   total_discount:=base_sum-line_sum; order_total:=line_sum;
-  update public.digital_product_orders set subtotal=base_sum,discount=total_discount,total=order_total where id=order_id;
+  update public.digital_product_orders set subtotal=base_sum,discount=total_discount,total=order_total where id=v_order_id;
   insert into public.digital_product_payment_attempts(order_id,environment,provider_reference,amount_minor,currency,status)
-  values(order_id,env_value,pay_ref,round(order_total*100)::bigint,'GHS','initializing');
-  return jsonb_build_object('order_id',order_id,'order_reference',order_ref,'payment_reference',pay_ref,'amount_minor',round(order_total*100)::bigint,'currency','GHS');
+  values(v_order_id,env_value,pay_ref,round(order_total*100)::bigint,'GHS','initializing');
+  return jsonb_build_object('order_id',v_order_id,'order_reference',order_ref,'payment_reference',pay_ref,'amount_minor',round(order_total*100)::bigint,'currency','GHS');
 end;
 $$;
 revoke all on function public.create_digital_product_order(text,text,text,jsonb,text) from public,anon,authenticated;
@@ -278,35 +295,40 @@ create or replace function public.finalize_digital_product_payment(p_reference t
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare attempt_row public.digital_product_payment_attempts%rowtype; order_row public.digital_product_orders%rowtype; settings_row public.digital_product_settings%rowtype; receipt_row public.digital_product_receipts%rowtype; gross numeric; fee numeric;
 begin
-  if auth.role()<>'service_role' then raise exception 'Trusted provider verification is required.' using errcode='42501'; end if;
+  if auth.role() is distinct from 'service_role' then raise exception 'Trusted provider verification is required.' using errcode='42501'; end if;
   select * into attempt_row from public.digital_product_payment_attempts where provider_reference=p_reference for update;
-  if not found or attempt_row.environment<>p_environment or attempt_row.currency<>p_currency or attempt_row.amount_minor<>p_amount_minor then raise exception 'Provider transaction does not match the recorded order.' using errcode='23514'; end if;
+  if not found or attempt_row.environment is distinct from p_environment or attempt_row.currency is distinct from p_currency or attempt_row.amount_minor is distinct from p_amount_minor then raise exception 'Provider transaction does not match the recorded order.' using errcode='23514'; end if;
   select * into order_row from public.digital_product_orders where id=attempt_row.order_id for update;
+  if not found or order_row.environment is distinct from p_environment or order_row.total*100 is distinct from p_amount_minor::numeric then raise exception 'Order does not match verified payment.' using errcode='23514'; end if;
   if attempt_row.status='success' then
+    if attempt_row.provider_transaction_id is distinct from p_transaction_id then raise exception 'Transaction identity mismatch.' using errcode='23514'; end if;
     select * into receipt_row from public.digital_product_receipts where order_id=order_row.id;
     return jsonb_build_object('order_reference',order_row.order_reference,'status',order_row.status,'receipt_number',receipt_row.receipt_number,'already_finalized',true);
   end if;
+  if order_row.status <> 'pending' then raise exception 'Order already finalized or no longer payable; reconcile this payment manually.' using errcode='23514'; end if;
   select * into settings_row from public.digital_product_settings where id=true;
-  if settings_row.finance_clearing_account_id is null or not exists(select 1 from public.finance_accounts a where a.id=settings_row.finance_clearing_account_id and a.status='active' and a.account_type='gateway_clearing' and a.currency=p_currency) then
+  if p_environment='live' and (settings_row.finance_clearing_account_id is null or not exists(select 1 from public.finance_accounts a where a.id=settings_row.finance_clearing_account_id and a.status='active' and a.account_type='gateway_clearing' and a.currency=p_currency)) then
     raise exception 'Configure an active GHS gateway-clearing account before completing commerce transactions.' using errcode='23514';
   end if;
   gross:=p_amount_minor::numeric/100; fee:=coalesce(p_fee_minor,0)::numeric/100;
-  if p_transaction_id is null or length(p_transaction_id)>200 or fee>gross then raise exception 'Verified provider transaction metadata is invalid.' using errcode='22023'; end if;
-  update public.digital_product_payment_attempts set status='success',provider_transaction_id=p_transaction_id,provider_fee_minor=p_fee_minor,provider_payload=coalesce(p_payload,'{}'::jsonb),verified_at=pg_catalog.now() where id=attempt_row.id;
+  if nullif(btrim(p_transaction_id),'') is null or length(p_transaction_id)>200 or fee<0 or fee>gross then raise exception 'Verified provider transaction metadata is invalid.' using errcode='22023'; end if;
+  update public.digital_product_payment_attempts set status='success',provider_transaction_id=p_transaction_id,provider_fee_minor=p_fee_minor,provider_payload=jsonb_build_object('reference',p_reference,'transaction_id',p_transaction_id,'amount_minor',p_amount_minor,'currency',p_currency,'environment',p_environment,'fee_minor',p_fee_minor),verified_at=pg_catalog.now() where id=attempt_row.id;
   update public.digital_product_orders set status='paid',paid_at=pg_catalog.now(),updated_at=pg_catalog.now() where id=order_row.id;
-  insert into public.digital_product_receipts(order_id,receipt_number,customer_name,customer_email,currency,amount_paid,payment_reference,snapshot)
-  values(order_row.id,'LBC-DPR-'||to_char(pg_catalog.now(),'YYYY')||'-'||upper(substr(replace(gen_random_uuid()::text,'-',''),1,12)),order_row.customer_name,order_row.customer_email,p_currency,gross,p_reference,
-    jsonb_build_object('items',(select coalesce(jsonb_agg(jsonb_build_object('name',i.product_name,'slug',i.product_slug,'quantity',i.quantity,'unit_price',i.unit_price,'discount',i.discount,'line_total',i.line_total,'currency',i.currency) order by i.product_name),'[]'::jsonb) from public.digital_product_order_items i where i.order_id=order_row.id),'subtotal',order_row.subtotal,'discount',order_row.discount,'total',order_row.total)) returning * into receipt_row;
+  insert into public.digital_product_receipts(order_id,receipt_number,customer_name,customer_email,currency,amount_paid,payment_reference,environment,snapshot)
+  values(order_row.id,(case when p_environment='test' then 'LBC-TEST-DPR-' else 'LBC-DPR-' end)||to_char(pg_catalog.now(),'YYYY')||'-'||upper(substr(replace(gen_random_uuid()::text,'-',''),1,12)),order_row.customer_name,order_row.customer_email,p_currency,gross,p_reference,p_environment,
+    jsonb_build_object('environment',p_environment,'items',(select coalesce(jsonb_agg(jsonb_build_object('name',i.product_name,'slug',i.product_slug,'quantity',i.quantity,'unit_price',i.unit_price,'discount',i.discount,'line_total',i.line_total,'currency',i.currency) order by i.product_name),'[]'::jsonb) from public.digital_product_order_items i where i.order_id=order_row.id),'subtotal',order_row.subtotal,'discount',order_row.discount,'total',order_row.total)) returning * into receipt_row;
   insert into public.digital_product_entitlements(order_item_id,customer_email)
   select i.id,order_row.customer_email from public.digital_product_order_items i where i.order_id=order_row.id on conflict(order_item_id) do nothing;
+  if p_environment='live' then
   insert into public.finance_account_transactions(account_id,transaction_date,flow,transaction_class,division_code,category,description,amount,currency,reference,source_type,source_id,movement_role,customer_name,customer_email,customer_reference,external_order_reference,payment_provider,provider_environment,external_transaction_reference,gross_amount,provider_fee,expected_settlement,settlement_status,occurred_at,notes)
-  values(settings_row.finance_clearing_account_id,pg_catalog.current_date,'inflow','operating_income','DIG','product_sales','Digital product order '||order_row.order_reference,gross,p_currency,p_reference,'digital_product_order',order_row.id::text,'gross',order_row.customer_name,order_row.customer_email,order_row.order_reference,order_row.order_reference,'paystack',p_environment,p_transaction_id,gross,fee,gross-fee,'pending',pg_catalog.now(),'Verified Paystack commerce sale. Settlement remains pending reconciliation.')
+  values(settings_row.finance_clearing_account_id,CURRENT_DATE,'inflow','operating_income','DIG','product_sales','Digital product order '||order_row.order_reference,gross,p_currency,p_reference,'digital_product_order',order_row.id::text,'gross',order_row.customer_name,order_row.customer_email,order_row.order_reference,order_row.order_reference,'paystack',p_environment,p_transaction_id,gross,fee,gross-fee,'pending',pg_catalog.now(),'Verified Paystack commerce sale. Settlement remains pending reconciliation.')
   on conflict(source_type,source_id,movement_role) do nothing;
   if fee>0 then
     insert into public.finance_account_transactions(account_id,transaction_date,flow,transaction_class,division_code,category,description,amount,currency,reference,source_type,source_id,movement_role,customer_name,customer_email,external_order_reference,settlement_status,occurred_at,notes)
-    values(settings_row.finance_clearing_account_id,pg_catalog.current_date,'outflow','processing_fee','DIG','payment_processing_fee','Paystack fee for '||order_row.order_reference,fee,p_currency,p_reference||':fee','digital_product_order',order_row.id::text,'processor_fee',order_row.customer_name,order_row.customer_email,order_row.order_reference,'pending',pg_catalog.now(),'Provider fee captured on verified transaction.')
+    values(settings_row.finance_clearing_account_id,CURRENT_DATE,'outflow','processing_fee','DIG','payment_processing_fee','Paystack fee for '||order_row.order_reference,fee,p_currency,p_reference||':fee','digital_product_order',order_row.id::text,'processor_fee',order_row.customer_name,order_row.customer_email,order_row.order_reference,'pending',pg_catalog.now(),'Provider fee captured on verified transaction.')
     on conflict(source_type,source_id,movement_role) do nothing;
   end if;
+  end if; -- live Finance posting only
   return jsonb_build_object('order_reference',order_row.order_reference,'status','paid','receipt_number',receipt_row.receipt_number,'already_finalized',false);
 end;
 $$;
@@ -323,7 +345,7 @@ begin
   if not found then raise exception 'Product request was not found.' using errcode='P0002'; end if;
   insert into public.digital_product_quotations(request_id,currency,amount,details,status,valid_until,created_by)
   values(p_request_id,p_currency,p_amount,btrim(p_details),'draft',p_valid_until,auth.uid()) returning id into quotation_id;
-  update public.digital_product_requests set status='quoted',updated_at=pg_catalog.now() where id=p_request_id;
+  -- Saving a draft does not mark the request as quoted or sent.
   return quotation_id;
 end;
 $$;
@@ -334,7 +356,7 @@ create or replace function public.claim_digital_order_confirmation(p_order_id uu
 returns boolean language plpgsql security definer set search_path = '' as $$
 declare claimed uuid;
 begin
-  if auth.role()<>'service_role' then raise exception 'Trusted notification processing is required.' using errcode='42501'; end if;
+  if auth.role() is distinct from 'service_role' then raise exception 'Trusted notification processing is required.' using errcode='42501'; end if;
   update public.digital_product_orders set confirmation_last_attempt_at=pg_catalog.now()
   where id=p_order_id and status='paid' and confirmation_sent_at is null
     and (confirmation_last_attempt_at is null or confirmation_last_attempt_at < pg_catalog.now()-interval '2 minutes')
@@ -397,7 +419,7 @@ create policy digital_products_staff_insert on public.digital_products for inser
 create policy digital_products_staff_update on public.digital_products for update to authenticated using (private.has_permission('digital_products.manage')) with check (private.has_permission('digital_products.manage') and updated_by=auth.uid());
 create policy digital_assets_staff_read on public.digital_product_assets for select to authenticated using (private.has_permission('digital_products.manage'));
 create policy digital_assets_staff_insert on public.digital_product_assets for insert to authenticated with check (private.has_permission('digital_products.manage') and created_by=auth.uid());
-create policy digital_assets_staff_delete on public.digital_product_assets for delete to authenticated using (private.has_permission('digital_products.manage'));
+-- Asset deletion deliberately not granted until purchased-file retention is implemented.
 create policy digital_promotions_staff_read on public.digital_product_promotions for select to authenticated using (private.has_permission('digital_products.manage'));
 create policy digital_promotions_staff_insert on public.digital_product_promotions for insert to authenticated with check (private.has_permission('digital_products.manage') and created_by=auth.uid());
 create policy digital_promotions_staff_update on public.digital_product_promotions for update to authenticated using (private.has_permission('digital_products.manage')) with check (private.has_permission('digital_products.manage'));
@@ -408,7 +430,7 @@ create policy digital_entitlements_staff_read on public.digital_product_entitlem
 create policy digital_receipts_staff_read on public.digital_product_receipts for select to authenticated using (private.has_permission('digital_products.manage'));
 create policy digital_requests_staff_read on public.digital_product_requests for select to authenticated using (private.has_permission('digital_products.manage'));
 create policy digital_quotations_staff_read on public.digital_product_quotations for select to authenticated using (private.has_permission('digital_products.manage'));
-create policy digital_quotations_staff_write on public.digital_product_quotations for all to authenticated using (private.has_permission('digital_products.manage')) with check (private.has_permission('digital_products.manage'));
+-- Quotation creation remains RPC-only; sent/accepted lifecycle requires a dedicated workflow.
 create policy digital_settings_staff_read on public.digital_product_settings for select to authenticated using (private.has_permission('digital_products.manage'));
 create policy digital_settings_staff_update on public.digital_product_settings for update to authenticated using (private.has_permission('digital_products.manage')) with check (private.has_permission('digital_products.manage') and updated_by=auth.uid());
 
@@ -441,10 +463,10 @@ create policy lbc_digital_assets_staff_upload on storage.objects for insert to a
   bucket_id in ('lbc-digital-previews','lbc-digital-products') and private.has_permission('digital_products.manage')
 );
 create policy lbc_digital_assets_staff_update on storage.objects for update to authenticated using (
-  bucket_id in ('lbc-digital-previews','lbc-digital-products') and private.has_permission('digital_products.manage')
-) with check (bucket_id in ('lbc-digital-previews','lbc-digital-products') and private.has_permission('digital_products.manage'));
+  bucket_id='lbc-digital-previews' and private.has_permission('digital_products.manage')
+) with check (bucket_id='lbc-digital-previews' and private.has_permission('digital_products.manage'));
 create policy lbc_digital_assets_staff_delete on storage.objects for delete to authenticated using (
-  bucket_id in ('lbc-digital-previews','lbc-digital-products') and private.has_permission('digital_products.manage')
+  bucket_id='lbc-digital-previews' and private.has_permission('digital_products.manage')
 );
 create policy lbc_digital_preview_staff_read on storage.objects for select to authenticated using (bucket_id='lbc-digital-previews' and private.has_permission('digital_products.manage'));
 
@@ -458,12 +480,12 @@ returns jsonb language sql stable security definer set search_path = '' as $$
       'compare_at_price',case when promo.id is not null then p.price else p.compare_at_price end,
       'promotional_price',promo.promotional_price,'delivery_method',p.delivery_method,'is_personalisable',p.is_personalisable,
       'is_featured',p.is_featured,'published_at',p.published_at,
-      'direct_checkout_available',p.product_type='ready_made' and p.price is not null and p.currency='GHS',
-      'sales_count',coalesce((select sum(i.quantity)::integer from public.digital_product_order_items i join public.digital_product_orders o on o.id=i.order_id where i.product_id=p.id and o.status='paid'),0),
+      'direct_checkout_available',p.product_type='ready_made' and p.price>0 and p.currency='GHS' and p.delivery_method='protected_download' and coalesce(promo.promotional_price,p.price)>0 and coalesce(promo.promotional_price,p.price)<=p.price and exists(select 1 from public.digital_product_assets a where a.product_id=p.id and a.asset_type='protected_file'),
+      'sales_count',coalesce((select sum(i.quantity)::integer from public.digital_product_order_items i join public.digital_product_orders o on o.id=i.order_id where i.product_id=p.id and o.status='paid' and o.environment='live'),0),
       'assets',coalesce((select jsonb_agg(jsonb_build_object('asset_type',a.asset_type,'storage_path',a.storage_path,'display_name',a.display_name,'sort_order',a.sort_order) order by a.sort_order)
         from public.digital_product_assets a where a.product_id=p.id and a.asset_type in ('cover','preview')),'[]'::jsonb)
     ) order by p.is_featured desc,p.published_at desc) from public.digital_products p
-      left join lateral (select pr.id,pr.promotional_price from public.digital_product_promotions pr where pr.product_id=p.id and pr.is_active and pr.starts_at <= now() and pr.ends_at>now() order by pr.starts_at desc limit 1) promo on true
+      left join lateral (select pr.id,pr.promotional_price from public.digital_product_promotions pr where pr.product_id=p.id and pr.is_active and pr.starts_at <= now() and pr.ends_at>now() and pr.promotional_price<=p.price order by pr.starts_at desc limit 1) promo on true
       where p.status='published' and p.published_at <= now()),'[]'::jsonb),
     'promotions', coalesce((select jsonb_agg(jsonb_build_object(
       'id',pr.id,'title',pr.title,'product_id',pr.product_id,'banner_path',pr.banner_path,
