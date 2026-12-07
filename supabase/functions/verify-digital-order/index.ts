@@ -1,27 +1,126 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-const url=Deno.env.get("SUPABASE_URL"); const serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"); const secret=Deno.env.get("PAYSTACK_SECRET_KEY");
-const origins=new Set(["https://lordblessconsultancy.com",...(Deno.env.get("PORTAL_ALLOWED_ORIGINS")||"").split(",").map(v=>v.trim()).filter(Boolean)]);
-function reply(status:number,body:unknown,origin?:string){const headers=new Headers({"Content-Type":"application/json","Vary":"Origin"});if(origin&&origins.has(origin)){headers.set("Access-Control-Allow-Origin",origin);headers.set("Access-Control-Allow-Headers","authorization, x-client-info, apikey, content-type");headers.set("Access-Control-Allow-Methods","POST, OPTIONS");}return new Response(status===204?null:JSON.stringify(body),{status,headers});}
-async function rateAllowed(service:any,request:Request){const ip=(request.headers.get("x-forwarded-for")||request.headers.get("cf-connecting-ip")||"unknown").split(",")[0].trim();const salt=Deno.env.get("DIGITAL_RATE_LIMIT_SALT")||serviceKey||"";const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(`${salt}:${ip}`)));const hash=Array.from(digest,b=>b.toString(16).padStart(2,"0")).join("");const {data,error}=await service.rpc("consume_digital_product_rate_limit",{p_client_hash:hash,p_endpoint:"recovery",p_limit:10});if(error)throw error;return data===true;}
-Deno.serve(async request=>{
- const origin=request.headers.get("origin")||undefined;if(request.method==="OPTIONS")return reply(204,{},origin);if(origin&&!origins.has(origin))return reply(403,{error:"Origin is not allowed."});if(request.method!=="POST")return reply(405,{error:"Method not allowed."},origin);
- if(!url||!serviceKey||!secret||!secret.startsWith("sk_test_"))return reply(503,{error:"Verified test payment service is not configured."},origin);
- try{
-  const service=createClient(url,serviceKey,{auth:{autoRefreshToken:false,persistSession:false}});if(!await rateAllowed(service,request))return reply(429,{error:"Too many recovery attempts. Please wait a minute and try again."},origin);
-  const body=await request.json();const reference=String(body?.reference||"").trim();const email=String(body?.email||"").trim().toLowerCase();if(!/^LBCPAY-[0-9a-f]{32}$/i.test(reference)||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return reply(400,{error:"Enter the order payment reference and purchaser email."},origin);
-  const {data:attempt,error:attemptError}=await service.from("digital_product_payment_attempts").select("*").eq("provider_reference",reference).single();
-  if(attemptError||!attempt)return reply(404,{error:"The order could not be found with those details."},origin);
-  const {data:order,error:orderError}=await service.from("digital_product_orders").select("*").eq("id",attempt.order_id).ilike("customer_email",email).single();if(orderError||!order)return reply(404,{error:"The order could not be found with those details."},origin);
-  if(attempt.environment!=="test")return reply(409,{error:"This transaction environment is not enabled for public recovery."},origin);
-  if(attempt.status!=="success"){
-   const response=await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`,{headers:{Authorization:`Bearer ${secret}`}});const result=await response.json();const tx=result?.data;
-   if(!response.ok||result.status!==true||tx?.status!=="success")return reply(202,{status:tx?.status||attempt.status,message:"Payment is not yet verified. Check again in a moment."},origin);
-   if(tx.reference!==reference||tx.amount!==attempt.amount_minor||tx.currency!==attempt.currency)return reply(409,{error:"The provider transaction does not match the saved order."},origin);
-   const {error:finalizeError}=await service.rpc("finalize_digital_product_payment",{p_reference:reference,p_transaction_id:String(tx.id),p_amount_minor:tx.amount,p_currency:tx.currency,p_environment:attempt.environment,p_fee_minor:typeof tx.fees==="number"?tx.fees:null,p_payload:{channel:tx.channel,authorization:tx.authorization?.brand||null,verified_at:tx.paid_at}});if(finalizeError)throw finalizeError;
+
+const url = Deno.env.get("SUPABASE_URL");
+const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+const recoverySalt = Deno.env.get("DIGITAL_RECOVERY_CODE_SALT");
+const origins = new Set([
+  "https://lordblessconsultancy.com",
+  "http://127.0.0.1:5500",
+  "http://localhost:5500",
+  ...(Deno.env.get("PORTAL_ALLOWED_ORIGINS") || "").split(",").map(value => value.trim()).filter(Boolean),
+]);
+
+function reply(status: number, body: unknown, origin?: string) {
+  const headers = new Headers({ "Content-Type": "application/json", "Vary": "Origin" });
+  if (origin && origins.has(origin)) {
+    headers.set("Access-Control-Allow-Origin", origin);
+    headers.set("Access-Control-Allow-Headers", "authorization, x-client-info, apikey, content-type");
+    headers.set("Access-Control-Allow-Methods", "POST, OPTIONS");
   }
-  const {data:receipt,error:receiptError}=await service.from("digital_product_receipts").select("receipt_number,issued_at,amount_paid,currency,payment_reference,snapshot").eq("order_id",order.id).single();if(receiptError)throw receiptError;
-  const {data:items,error:itemsError}=await service.from("digital_product_order_items").select("id,product_id,product_name,quantity").eq("order_id",order.id);if(itemsError)throw itemsError;
-  const delivered=[];for(const item of items||[]){const {data:entitlement}=await service.from("digital_product_entitlements").select("id,status").eq("order_item_id",item.id).eq("status","active").maybeSingle();if(!entitlement)continue;const {data:assets,error:assetError}=await service.from("digital_product_assets").select("storage_path,display_name").eq("product_id",item.product_id).eq("asset_type","protected_file");if(assetError)throw assetError;const files=[];for(const asset of assets||[]){const {data:signed,error:signError}=await service.storage.from("lbc-digital-products").createSignedUrl(asset.storage_path,300,{download:asset.display_name||true});if(signError)throw signError;files.push({name:asset.display_name,url:signed.signedUrl,expires_in_seconds:300});}delivered.push({name:item.product_name,quantity:item.quantity,files});}
-  return reply(200,{status:"paid",order_reference:order.order_reference,receipt,products:delivered},origin);
- }catch(error){console.error("Digital payment verification/recovery failed",error?.message||error);return reply(500,{error:error?.message||"Payment confirmation and product access could not be retrieved."},origin);}
+  return new Response(status === 204 ? null : JSON.stringify(body), { status, headers });
+}
+
+async function hashCode(reference: string, email: string, code: string) {
+  const bytes = new TextEncoder().encode(`${recoverySalt}:${reference}:${email}:${code}`);
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  return Array.from(digest, value => value.toString(16).padStart(2, "0")).join("");
+}
+
+async function rateAllowed(service: any, request: Request) {
+  const ip = (request.headers.get("x-forwarded-for") || request.headers.get("cf-connecting-ip") || "unknown").split(",")[0].trim();
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${recoverySalt}:${ip}`)));
+  const hash = Array.from(digest, value => value.toString(16).padStart(2, "0")).join("");
+  const { data, error } = await service.rpc("consume_digital_product_rate_limit", {
+    p_client_hash: hash, p_endpoint: "recovery", p_limit: 10,
+  });
+  if (error) throw error;
+  return data === true;
+}
+
+Deno.serve(async request => {
+  const origin = request.headers.get("origin") || undefined;
+  if (request.method === "OPTIONS") return reply(204, {}, origin);
+  if (origin && !origins.has(origin)) return reply(403, { error: "Origin is not allowed." });
+  if (request.method !== "POST") return reply(405, { error: "Method not allowed." }, origin);
+  if (!url || !serviceKey || !recoverySalt) return reply(503, { error: "Purchase recovery is not configured." }, origin);
+
+  try {
+    const service = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
+    if (!await rateAllowed(service, request)) return reply(429, { error: "Too many recovery attempts. Please wait before trying again." }, origin);
+    const body = await request.json();
+    const reference = String(body?.reference || "").trim();
+    const email = String(body?.email || "").trim().toLowerCase();
+    const code = String(body?.code || "").trim();
+    if (!/^LBCPAY-[0-9a-f]{32}$/i.test(reference) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{6}$/.test(code)) {
+      return reply(400, { error: "Enter the payment reference, purchaser email and six-digit emailed code." }, origin);
+    }
+
+    const { data: orderId, error: consumeError } = await service.rpc("consume_digital_order_recovery_code", {
+      p_reference: reference,
+      p_email: email,
+      p_code_hash: await hashCode(reference, email, code),
+    });
+    if (consumeError) throw consumeError;
+    if (!orderId) return reply(401, { error: "The recovery code is invalid, expired or already used. Request a new code." }, origin);
+
+    const { data: order, error: orderError } = await service.from("digital_product_orders")
+      .select("id,order_reference,customer_name,customer_email,status,environment,paid_at")
+      .eq("id", orderId).eq("status", "paid").ilike("customer_email", email).single();
+    if (orderError) throw orderError;
+    const { data: receipt, error: receiptError } = await service.from("digital_product_receipts")
+      .select("receipt_number,issued_at,amount_paid,currency,payment_reference,snapshot,environment,payment_method")
+      .eq("order_id", order.id).single();
+    if (receiptError) throw receiptError;
+    const { data: items, error: itemsError } = await service.from("digital_product_order_items")
+      .select("id,product_id,product_name,quantity,protected_storage_path,protected_display_name")
+      .eq("order_id", order.id);
+    if (itemsError) throw itemsError;
+
+    const { error: recoveryEventError } = await service.from("digital_product_delivery_events").insert({
+      order_id: order.id,
+      event_type: "purchase_access_recovered",
+      source: "recovery",
+      details: { environment: order.environment, receipt_number: receipt.receipt_number },
+    });
+    if (recoveryEventError) console.error("Purchase recovery activity could not be recorded", recoveryEventError.message);
+
+    // A test receipt may recover only a designated test product protected file.
+    // Live products are excluded from test orders even if an entitlement row exists.
+    const delivered = [];
+    for (const item of items || []) {
+      const { data: entitlement, error: entitlementError } = await service.from("digital_product_entitlements")
+        .select("id,status").eq("order_item_id", item.id).eq("status", "active").maybeSingle();
+      if (entitlementError) throw entitlementError;
+      if (!entitlement || !item.protected_storage_path) continue;
+      const { data: product, error: productError } = await service.from("digital_products")
+        .select("is_test_product").eq("id", item.product_id).single();
+      if (productError) throw productError;
+      const allowedProduct = order.environment === "live" ? product.is_test_product === false :
+        order.environment === "test" && product.is_test_product === true;
+      if (!allowedProduct) continue;
+      const { data: signed, error: signError } = await service.storage.from("lbc-digital-products")
+        .createSignedUrl(item.protected_storage_path, 300, { download: item.protected_display_name || true });
+      if (signError) throw signError;
+      const { error: eventError } = await service.from("digital_product_delivery_events").insert({
+        order_id: order.id, order_item_id: item.id, event_type: "download_link_issued", source: "recovery",
+        details: { link_lifetime_seconds: 300, environment: order.environment, test_only: order.environment === "test" },
+      });
+      if (eventError) throw eventError;
+      delivered.push({
+        name: item.product_name,
+        quantity: item.quantity,
+        files: [{ name: item.protected_display_name, url: signed.signedUrl, expires_in_seconds: 300 }],
+      });
+    }
+    return reply(200, {
+      status: "paid",
+      environment: order.environment,
+      order_reference: order.order_reference,
+      receipt,
+      products: delivered,
+    }, origin);
+  } catch (error) {
+    console.error("Digital purchase recovery failed", error?.message || error);
+    return reply(500, { error: "Purchase recovery could not be completed. Request a new recovery code or contact support." }, origin);
+  }
 });

@@ -10,5 +10,23 @@ verify_jwt = false
 [functions.verify-digital-order]
 verify_jwt = false
 
+[functions.request-digital-order-recovery]
+verify_jwt = false
+
 [functions.paystack-digital-webhook]
+verify_jwt = false
+
+[functions.send-digital-product-quotation]
+verify_jwt = false
+
+[functions.accept-digital-product-quotation]
+verify_jwt = false
+
+[functions.initialize-digital-quotation]
+verify_jwt = false
+
+[functions.send-digital-product-delivery]
+verify_jwt = false
+
+[functions.resend-digital-order-confirmation]
 verify_jwt = false

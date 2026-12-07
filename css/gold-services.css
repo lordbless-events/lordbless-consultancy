@@ -5,7 +5,6 @@
     --gold-ivory: #fcf7ef;
     --gold-graphite: #262a28;
     margin: 0;
-    overflow-x: clip;
     background: var(--gold-ivory);
     color: var(--gold-graphite);
     font-family: "Open Sans", sans-serif;

@@ -4,7 +4,8 @@
   const categoriesHost = document.querySelector("[data-categories]");
   const promotionsHost = document.querySelector("[data-promotions]");
   const statusHost = document.querySelector("[data-store-status]");
-  const state = { categories: [], products: [], promotions: [], category: "all", query: "", cart: [], gatewayEnvironment: "unknown" };
+  const quoteParams=new URLSearchParams(location.search);const state = { categories: [], products: [], promotions: [], category: "all", query: "", cart: [], gatewayEnvironment: "unknown", quotationReference:quoteParams.get("quotation")||"", quotationToken:quoteParams.get("token")||"", acceptedQuotation:null };
+  if(state.quotationReference||state.quotationToken){const cleanUrl=new URL(location.href);cleanUrl.searchParams.delete("quotation");cleanUrl.searchParams.delete("token");history.replaceState(null,"",cleanUrl);}
   const money = (amount, currency) => `${currency || "GHS"} ${Number(amount || 0).toFixed(2)}`;
   const escape = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));
   const cartKey = "lbc.digital-products.cart.v1";
@@ -26,7 +27,8 @@
       const product = slug && state.products.find(item => item.slug === slug);
       if (product) showProduct(product);
       const returnedReference = new URLSearchParams(location.search).get("reference");
-      if (returnedReference) { statusHost.textContent = "Checkout returned. Enter your purchaser email and payment reference to request an emailed recovery code."; document.querySelector('[data-recovery-form] [name="reference"]').value = returnedReference; document.querySelector("[data-recovery-form]").scrollIntoView({ block: "center" }); }
+      if (returnedReference) { statusHost.textContent = "Checkout returned. Enter your purchaser email and payment reference to request an emailed recovery code."; document.querySelector('[data-recovery-form] [name="reference"]').value = returnedReference; document.querySelector(".recovery-disclosure").open = true; document.querySelector("[data-recovery-form]").scrollIntoView({ block: "center" }); }
+      if(state.quotationReference&&state.quotationToken){const section=document.querySelector("[data-quotation-acceptance]");section.hidden=false;section.scrollIntoView({block:"start"});}
     } catch (error) {
       statusHost.textContent = "Our digital catalogue is temporarily unavailable. Please try again later.";
     }
@@ -44,7 +46,8 @@
   }
   function renderProducts() {
     const products = visibleProducts();
-    if (!products.length) { productsHost.innerHTML = `<p class="store-status">No published products match this selection.</p>`; return; }
+    if (!products.length) { productsHost.replaceChildren(); statusHost.textContent = state.products.length ? "No products match your selection." : "Our digital resources are being prepared. Please check back soon."; return; }
+    statusHost.textContent = `${products.length} product${products.length === 1 ? "" : "s"} match your selection.`;
     productsHost.innerHTML = products.map(item => {
       const cover = item.assets?.find(asset => asset.asset_type === "cover");
       const url = imageUrl(cover);
@@ -52,21 +55,22 @@
       const actual = item.promotional_price ?? item.price;
       const buttonText = item.direct_checkout_available ? "Buy now" : item.product_type === "personalised" ? "Request personalisation" : "Request details";
       const newArrival = item.published_at && (Date.now() - new Date(item.published_at).getTime()) < 30 * 86400000;
-      const badge = item.is_test_product ? "TEST PRODUCT" : item.promotional_price != null ? "Promotion" : Number(item.sales_count) > 0 && Number(item.sales_count) === Math.max(...state.products.map(p => Number(p.sales_count)||0)) ? "Best seller" : newArrival ? "New arrival" : "";
-      return `<article class="product-card"><a class="product-cover" href="digital-products.html?product=${encodeURIComponent(item.slug)}" aria-label="View ${escape(item.name)}">${badge ? `<span class="product-badge">${badge}</span>` : ""}${url ? `<img src="${escape(url)}" alt="${escape(item.name)} cover" loading="lazy">` : `<span class="cover-fallback">${escape(category)}</span>`}</a><div class="product-info"><span class="product-category">${escape(category)}</span><h3><a href="digital-products.html?product=${encodeURIComponent(item.slug)}">${escape(item.name)}</a></h3><p>${escape(item.short_description)}</p><span class="product-meta">${escape(item.format || (item.product_type === "software" ? "Digital solution" : "Digital product"))}</span><div class="product-price">${actual == null ? "Request a quotation" : `${money(actual,item.currency)}${item.promotional_price != null ? ` <del>${money(item.price,item.currency)}</del>` : ""}`}</div><button type="button" class="store-button" data-product-action="${escape(item.slug)}">${buttonText}</button></div></article>`;
+      const badge = item.is_test_product ? "TEST PRODUCT" : item.promotional_price != null ? "Promotion" : newArrival ? "New arrival" : "";
+      return `<article class="product-card"><a class="product-cover" href="digital-products.html?product=${encodeURIComponent(item.slug)}" aria-label="View ${escape(item.name)}">${badge ? `<span class="product-badge">${badge}</span>` : ""}${url ? `<img src="${escape(url)}" alt="${escape(item.name)} cover" loading="lazy">` : `<span class="cover-fallback">${escape(category)}</span>`}</a><div class="product-info"><span class="product-category">${escape(category)}</span><h3><a href="digital-products.html?product=${encodeURIComponent(item.slug)}">${escape(item.name)}</a></h3><p>${escape(item.short_description)}</p><span class="product-meta">${escape(item.format || (item.product_type === "software" ? "Digital solution" : "Digital product"))}</span>${item.software_compatibility?`<span class="product-meta">Compatibility: ${escape(item.software_compatibility)}</span>`:""}${/^https:\/\//i.test(item.demo_url||"")?`<a class="product-demo-link" href="${escape(item.demo_url)}" target="_blank" rel="noopener noreferrer">View demonstration</a>`:""}<div class="product-price">${actual == null ? "Request a quotation" : `${money(actual,item.currency)}${item.promotional_price != null ? ` <del>${money(item.price,item.currency)}</del>` : ""}`}</div><button type="button" class="store-button" data-product-action="${escape(item.slug)}">${buttonText}</button></div></article>`;
     }).join("");
   }
   function showProduct(product) {
     const dialog = document.createElement("dialog");
     const assets = (product.assets || []).filter(asset => asset.asset_type === "cover" || asset.asset_type === "preview");
     dialog.className = "product-detail-dialog";
-    dialog.innerHTML = `<form method="dialog"><button class="checkout-close" aria-label="Close product details">×</button></form><p class="store-kicker">${escape(state.categories.find(row=>row.id===product.category_id)?.name || "DIGITAL PRODUCT")}</p><h2>${escape(product.name)}${product.is_test_product ? " (TEST PRODUCT)" : ""}</h2><p>${escape(product.description || product.short_description)}</p><div class="product-previews">${assets.map(asset => `<img src="${escape(imageUrl(asset))}" alt="${escape(asset.display_name || product.name)} preview" loading="lazy">`).join("")}</div><p class="product-price">${product.promotional_price != null ? money(product.promotional_price,product.currency) : product.price == null ? "Request a quotation" : money(product.price,product.currency)}</p><button class="store-button" type="button" data-detail-action>${product.direct_checkout_available ? "Add to cart" : product.product_type === "personalised" ? "Request personalisation" : "Request details"}</button>`;
+    dialog.innerHTML = `<form method="dialog"><button class="checkout-close" aria-label="Close product details">×</button></form><p class="store-kicker">${escape(state.categories.find(row=>row.id===product.category_id)?.name || "DIGITAL PRODUCT")}</p><h2>${escape(product.name)}${product.is_test_product ? " (TEST PRODUCT)" : ""}</h2><p>${escape(product.description || product.short_description)}</p>${product.software_compatibility?`<p class="product-meta">Compatibility: ${escape(product.software_compatibility)}</p>`:""}<div class="product-previews">${assets.map(asset => `<img src="${escape(imageUrl(asset))}" alt="${escape(asset.display_name || product.name)} preview" loading="lazy">`).join("")}</div>${/^https:\/\//i.test(product.demo_url||"")?`<p><a href="${escape(product.demo_url)}" target="_blank" rel="noopener noreferrer">Open product demonstration ↗</a></p>`:""}<p class="product-price">${product.promotional_price != null ? money(product.promotional_price,product.currency) : product.price == null ? "Request a quotation" : money(product.price,product.currency)}</p><button class="store-button" type="button" data-detail-action>${product.direct_checkout_available ? "Add to cart" : product.product_type === "personalised" ? "Request personalisation" : "Request details"}</button>`;
     document.body.append(dialog); dialog.showModal(); dialog.addEventListener("close", () => { dialog.remove(); const url = new URL(location.href); url.searchParams.delete("product"); history.replaceState(null,"",url); });
     dialog.querySelector("[data-detail-action]").addEventListener("click", () => { dialog.close(); addToCart(product); });
   }
   function requestProduct(product) {
     const form=document.querySelector("[data-request-form]");
     form.elements.product_slug.value=product.slug;
+    form.closest("details").open=true;
     form.elements.type.value=product.product_type === "software" ? "software" : product.product_type === "personalised" ? "personalised" : "other";
     form.elements.specifications.value=`Product: ${product.name}\n\n`;
     document.querySelector("#request").scrollIntoView(); form.elements.specifications.focus({preventScroll:true});
@@ -102,12 +106,50 @@
     try { const values = new FormData(form); const { data, error } = await lordblessSupabase.functions.invoke("submit-digital-product-request", { body: { name: values.get("name"), email: values.get("email"), phone: values.get("phone"), type: values.get("type"), specifications: values.get("specifications"), product_slug: values.get("product_slug") || undefined } }); if (error) throw error; message.textContent = `Request received${data?.reference ? ` (${data.reference})` : ""}. Our team will follow up with a quotation.`; form.reset(); } catch (error) { message.textContent = "Request could not be sent. Please try again or contact our team."; } finally { button.disabled = false; }
   });
   document.querySelector("[data-recovery-form]").addEventListener("submit", async event => {
-    event.preventDefault(); const form=event.currentTarget; const button=form.querySelector("[type=submit]"); const message=form.querySelector("[data-recovery-status]"); const result=document.querySelector("[data-recovery-result]"); const values=new FormData(form); button.disabled=true; message.textContent="Checking your purchase…"; result.innerHTML="";
-    try { const {data,error}=await lordblessSupabase.functions.invoke("verify-digital-order",{body:{reference:String(values.get("reference")||"").trim(),email:String(values.get("email")||"").trim()}}); if(error)throw error; if(data?.status!=="paid"){message.textContent=data?.message||"Payment is not verified yet. Try again shortly."; if(data?.recovery_required){form.elements.reference.value="";form.elements.reference.placeholder="Paste the emailed LBCREC code";form.elements.reference.focus();} return;} const receipt=data.receipt||{}; const isTest=data.environment==="test" || receipt.environment==="test"; message.textContent=isTest?"Test payment verified. No real money was received.":"Payment verified. Your receipt and available downloads are ready."; result.innerHTML=`<div class="receipt-print"><strong>LORDBLESS CONSULTANCY</strong><h3>${isTest?"TEST RECEIPT — No real payment":"Official Digital Product Receipt"}</h3><div>Receipt: ${escape(receipt.receipt_number)}</div><div>Order: ${escape(data.order_reference)}</div><div>Customer email: ${escape(values.get("email"))}</div><div>Amount paid: ${escape(receipt.currency)} ${Number(receipt.amount_paid||0).toFixed(2)}</div><div>Payment reference: ${escape(receipt.payment_reference)}</div><div>Status: ${isTest?"TEST PAID":"PAID"}</div><div class="receipt-items">${(receipt.snapshot?.items||[]).map(item=>`<div>${escape(item.name)} × ${Number(item.quantity||1)} — ${escape(item.currency)} ${Number(item.line_total||0).toFixed(2)}</div>`).join("")}</div><p>Verified digital product purchase.</p></div><button type="button" data-print-receipt>Print / Save as PDF</button>${(data.products||[]).map(product=>`<div class="recovery-download"><span>${escape(product.name)} × ${Number(product.quantity||1)}</span>${(product.files||[]).map(file=>`<a href="${escape(file.url)}" rel="noopener" target="_blank">Download ${escape(file.name||"product")} (5 min)</a>`).join("")||"Delivery details will be sent separately."}</div>`).join("")}`; result.querySelector("[data-print-receipt]")?.addEventListener("click",()=>window.print()); } catch(error){message.textContent="Purchase recovery could not be completed. Check your email and reference or request a new recovery code.";} finally{button.disabled=false;}
-  });
-  document.querySelector("[data-checkout-form]").addEventListener("submit", async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = form.querySelector("[type=submit]");
+    const message = form.querySelector("[data-recovery-status]");
+    const codeLabel = form.querySelector("[data-recovery-code-label]");
+    const result = document.querySelector("[data-recovery-result]");
+    const values = new FormData(form);
+    const reference = String(values.get("reference") || "").trim();
+    const email = String(values.get("email") || "").trim().toLowerCase();
+    button.disabled = true;
+    result.innerHTML = "";
+    try {
+      if (codeLabel.hidden) {
+        button.textContent = "Requesting recovery code…";
+        const { data, error } = await lordblessSupabase.functions.invoke("request-digital-order-recovery", { body: { reference, email } });
+        if (error) throw error;
+        codeLabel.hidden = false;
+        form.elements.code.required = true;
+        button.textContent = "Verify code and retrieve purchase";
+        message.textContent = data?.message || "If a completed purchase matches those details, a recovery code will be emailed shortly.";
+        form.elements.code.focus();
+        return;
+      }
+      button.textContent = "Verifying…";
+      const { data, error } = await lordblessSupabase.functions.invoke("verify-digital-order", {
+        body: { reference, email, code: String(values.get("code") || "").trim() },
+      });
+      if (error) throw error;
+      if (data?.status !== "paid") throw new Error(data?.error || "The purchase could not be verified.");
+      const receipt = data.receipt || {};
+      const isTest = data.environment === "test" || receipt.environment === "test";
+      message.textContent = isTest ? "Test payment verified. No real money was received; test purchases do not unlock commercial files." : "Payment verified. Your receipt and available downloads are ready.";
+      result.innerHTML = `<div class="receipt-print"><strong>LORDBLESS CONSULTANCY</strong><h3>${isTest ? "TEST RECEIPT — No real payment" : "Official Digital Product Receipt"}</h3><div>Receipt: ${escape(receipt.receipt_number)}</div><div>Order: ${escape(data.order_reference)}</div><div>Customer email: ${escape(email)}</div><div>Amount paid: ${escape(receipt.currency)} ${Number(receipt.amount_paid || 0).toFixed(2)}</div><div>Payment reference: ${escape(receipt.payment_reference)}</div><div>Status: ${isTest ? "TEST PAID" : "PAID"}</div><div class="receipt-items">${(receipt.snapshot?.items || []).map(item => `<div>${escape(item.name)} × ${Number(item.quantity || 1)} — ${escape(item.currency)} ${Number(item.line_total || 0).toFixed(2)}</div>`).join("")}</div><p>Verified digital product purchase.</p></div><button type="button" data-print-receipt>Print / Save as PDF</button>${(data.products || []).map(product => `<div class="recovery-download"><span>${escape(product.name)} × ${Number(product.quantity || 1)}</span>${(product.files || []).map(file => `<a href="${escape(file.url)}" rel="noopener" target="_blank">Download ${escape(file.name || "product")} (5 min)</a>`).join("") || "Delivery details will be sent separately."}</div>`).join("")}`;
+      result.querySelector("[data-print-receipt]")?.addEventListener("click", () => window.print());
+    } catch (error) {
+      message.textContent = error?.message || "Purchase recovery could not be completed. Request a new code or contact support.";
+    } finally {
+      button.disabled = false;
+      button.textContent = codeLabel.hidden ? "Email recovery code" : "Verify code and retrieve purchase";
+    }
+  });  document.querySelector("[data-checkout-form]").addEventListener("submit", async event => {
     event.preventDefault(); const form = event.currentTarget; const button = form.querySelector("[type=submit]"); const message = form.querySelector("[data-checkout-status]"); const values = new FormData(form); const lines = state.cart.map(item => ({ slug: item.slug, quantity: item.quantity })); button.disabled = true; message.textContent = "Creating a secure order…";
     try { const { data, error } = await lordblessSupabase.functions.invoke("initialize-digital-order", { body: { name: values.get("name"), email: values.get("email"), phone: values.get("phone"), consent: values.get("consent") === "on", items: lines } }); if (error) throw error; if (!data?.authorization_url) throw new Error("Secure checkout did not return a payment link."); location.assign(data.authorization_url); } catch (error) { message.textContent = "Checkout is temporarily unavailable. Please try again or contact our team."; button.disabled = false; }
   });
+  document.querySelector("[data-quotation-form]").addEventListener("submit",async event=>{event.preventDefault();const form=event.currentTarget;const button=form.querySelector("[type=submit]");const message=document.querySelector("[data-quotation-message]");const email=String(new FormData(form).get("email")||"").trim().toLowerCase();button.disabled=true;message.textContent="Checking the secure quotation link…";try{const {data,error}=await lordblessSupabase.functions.invoke("accept-digital-product-quotation",{body:{quotation_reference:state.quotationReference,email,token:state.quotationToken}});if(error)throw error;if(!data?.accepted||!data?.quotation)throw new Error(data?.error||"This quotation cannot be accepted.");state.acceptedQuotation={...data.quotation,email};document.querySelector("[data-quotation-details]").innerHTML=`<article class="lbc-dp-detail"><h3>${escape(data.quotation.quotation_reference)}</h3><p>Request ${escape(data.quotation.request_reference)} · ${escape(data.quotation.product_name)}</p><p>${escape(data.quotation.details)}</p><strong>${money(data.quotation.amount,data.quotation.currency)}</strong><p>${data.quotation.request_status==="paid"?"Payment has already been verified for this quotation.":"Quotation accepted."} ${data.quotation.valid_until?`Valid until ${new Date(data.quotation.valid_until).toLocaleDateString("en-GB")}.`:""}</p></article>`;message.textContent=data.quotation.request_status==="paid"?"This quotation has already been paid; use the purchase recovery form to retrieve the receipt.":"Your quotation acceptance has been recorded.";const pay=document.querySelector("[data-quotation-pay]");pay.hidden=!data.quotation.payment_available;pay.onclick=async()=>{pay.disabled=true;message.textContent="Preparing secure payment…";try{const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(state.quotationToken)));const tokenHash=Array.from(digest,b=>b.toString(16).padStart(2,"0")).join("");const result=await lordblessSupabase.functions.invoke("initialize-digital-quotation",{body:{quotation_reference:state.quotationReference,email,token_hash:tokenHash}});if(result.error)throw result.error;if(!result.data?.authorization_url)throw new Error(result.data?.error||"Secure payment is not available yet.");location.assign(result.data.authorization_url);}catch(error){message.textContent=error?.message||"Secure payment could not be prepared. Please contact our team.";pay.disabled=false;}};}catch(error){message.textContent=error?.message||"The quotation could not be verified. Please contact our team.";}finally{button.disabled=false;}});
   saveCart(); void load();
 })();
