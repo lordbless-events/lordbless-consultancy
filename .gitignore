@@ -1,0 +1,7 @@
+
+# Supabase CLI temporary files
+supabase/.temp/
+
+# Local development artefacts
+/management, Admin-Client integration*
+/t Empty duplicate removed successfully.
