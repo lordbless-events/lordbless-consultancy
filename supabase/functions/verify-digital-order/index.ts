@@ -76,6 +76,14 @@ Deno.serve(async request => {
       .eq("order_id", order.id);
     if (itemsError) throw itemsError;
 
+    const { error: codeEventError } = await service.from("digital_product_delivery_events").insert({
+      order_id: order.id,
+      event_type: "recovery_code_verified",
+      source: "recovery",
+      details: { environment: order.environment },
+    });
+    if (codeEventError) console.error("Recovery-code verification activity could not be recorded", codeEventError.message);
+
     const { error: recoveryEventError } = await service.from("digital_product_delivery_events").insert({
       order_id: order.id,
       event_type: "purchase_access_recovered",
@@ -116,6 +124,8 @@ Deno.serve(async request => {
       status: "paid",
       environment: order.environment,
       order_reference: order.order_reference,
+      customer_name: order.customer_name,
+      paid_at: order.paid_at,
       receipt,
       products: delivered,
     }, origin);

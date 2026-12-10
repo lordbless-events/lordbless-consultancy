@@ -30,3 +30,5 @@ verify_jwt = false
 
 [functions.resend-digital-order-confirmation]
 verify_jwt = false
+[functions.check-digital-order-status]
+verify_jwt = false

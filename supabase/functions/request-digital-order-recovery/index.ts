@@ -48,7 +48,15 @@ Deno.serve(async request => {
   if (request.method === "OPTIONS") return reply(204, {}, origin);
   if (origin && !origins.has(origin)) return reply(403, { error: "Origin is not allowed." });
   if (request.method !== "POST") return reply(405, { error: "Method not allowed." }, origin);
-  if (!url || !serviceKey || !resendKey || !emailFrom || !recoverySalt) {
+  const missingConfiguration = [
+    !url && "SUPABASE_URL",
+    !serviceKey && "SUPABASE_SERVICE_ROLE_KEY",
+    !resendKey && "RESEND_API_KEY",
+    !emailFrom && "LORDBLESS_EMAIL_FROM",
+    !recoverySalt && "DIGITAL_RECOVERY_CODE_SALT",
+  ].filter(Boolean);
+  if (missingConfiguration.length) {
+    console.error("Digital purchase recovery is missing server configuration", missingConfiguration);
     return reply(503, { error: "Purchase recovery email is not configured." }, origin);
   }
 
@@ -103,6 +111,14 @@ Deno.serve(async request => {
       if (!mail.ok) {
         await service.from("digital_product_recovery_codes").update({ consumed_at: new Date().toISOString() }).eq("payment_attempt_id", attempt.id);
         console.error("Purchase recovery email failed", await mail.text());
+      } else {
+        const { error: eventError } = await service.from("digital_product_delivery_events").insert({
+          order_id: order.id,
+          event_type: "recovery_code_requested",
+          source: "recovery",
+          details: { provider_accepted: true, environment: attempt.environment },
+        });
+        if (eventError) console.error("Recovery-code activity could not be recorded", eventError.message);
       }
     }
     return reply(202, { message: "If a completed purchase matches those details, a recovery code will be emailed shortly." }, origin);
