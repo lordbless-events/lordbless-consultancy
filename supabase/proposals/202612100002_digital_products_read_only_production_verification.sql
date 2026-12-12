@@ -10,6 +10,7 @@ select
     o.environment,
     o.currency,
     o.total,
+    (lower(o.customer_email) = lower('admin@lordblessconsultancy.com')) as purchaser_email_matches,
     o.paid_at,
     o.confirmation_sent_at,
     o.confirmation_last_attempt_at,
@@ -35,6 +36,37 @@ left join public.digital_product_payment_attempts a
       and a.provider_reference = 'LBCPAY-ace073cb85f34ba09ce0c43e2e65e381'
 left join public.digital_product_receipts r on r.order_id = o.id
 where o.order_reference = 'LBC-DP-TEST-20261210-CC9298E19C3C';
+
+-- 1a. Check whether a recovery-code row exists for the existing payment and
+--     whether it remains usable. The hash and email address are not returned.
+select
+    o.order_reference,
+    rc.provider_reference,
+    (lower(rc.customer_email) = lower('admin@lordblessconsultancy.com')) as recovery_email_matches,
+    rc.attempts,
+    rc.expires_at,
+    (rc.expires_at > now() and rc.consumed_at is null and rc.attempts < 5) as code_row_is_usable,
+    rc.consumed_at is not null as code_was_consumed
+from public.digital_product_recovery_codes rc
+join public.digital_product_orders o on o.id = rc.order_id
+where o.order_reference = 'LBC-DP-TEST-20261210-CC9298E19C3C';
+
+-- 1b. Verify production RPC presence and the service-role execution grants
+--     needed by the recovery and confirmation paths.
+select
+    p.oid::regprocedure as rpc_signature,
+    p.prosecdef as security_definer,
+    has_function_privilege('service_role', p.oid, 'EXECUTE') as service_role_can_execute
+from pg_proc p
+join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public'
+  and p.oid in (
+      to_regprocedure('public.consume_digital_order_recovery_code(text,text,text)'),
+      to_regprocedure('public.consume_digital_product_rate_limit(text,text,integer)'),
+      to_regprocedure('public.claim_digital_order_confirmation(uuid)'),
+      to_regprocedure('public.record_digital_order_confirmation_sent(uuid,boolean)')
+  )
+ order by p.proname, pg_get_function_identity_arguments(p.oid);
 
 -- 2. Verify the expected receipt number is attached to the same test order.
 select

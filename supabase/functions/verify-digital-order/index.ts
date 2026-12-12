@@ -72,7 +72,7 @@ Deno.serve(async request => {
       .eq("order_id", order.id).single();
     if (receiptError) throw receiptError;
     const { data: items, error: itemsError } = await service.from("digital_product_order_items")
-      .select("id,product_id,product_name,quantity,protected_storage_path,protected_display_name")
+      .select("id,product_id,product_slug,product_name,quantity,protected_storage_path,protected_display_name")
       .eq("order_id", order.id);
     if (itemsError) throw itemsError;
 
@@ -101,7 +101,7 @@ Deno.serve(async request => {
       if (entitlementError) throw entitlementError;
       if (!entitlement || !item.protected_storage_path) continue;
       const { data: product, error: productError } = await service.from("digital_products")
-        .select("is_test_product").eq("id", item.product_id).single();
+        .select("is_test_product,format").eq("id", item.product_id).single();
       if (productError) throw productError;
       const allowedProduct = order.environment === "live" ? product.is_test_product === false :
         order.environment === "test" && product.is_test_product === true;
@@ -114,11 +114,11 @@ Deno.serve(async request => {
         details: { link_lifetime_seconds: 300, environment: order.environment, test_only: order.environment === "test" },
       });
       if (eventError) throw eventError;
-      delivered.push({
-        name: item.product_name,
-        quantity: item.quantity,
-        files: [{ name: item.protected_display_name, url: signed.signedUrl, expires_in_seconds: 300 }],
-      });
+      const { data: fileAsset } = await service.from("digital_product_assets").select("file_size_bytes,mime_type").eq("storage_path", item.protected_storage_path).eq("asset_type", "protected_file").maybeSingle();
+      const { data: coverAsset } = await service.from("digital_product_assets").select("storage_path").eq("product_id", item.product_id).eq("asset_type", "cover").order("sort_order").limit(1).maybeSingle();
+      let coverUrl: string | null = null;
+      if (coverAsset?.storage_path) { const { data: cover, error: coverError } = await service.storage.from("lbc-digital-previews").createSignedUrl(coverAsset.storage_path, 300); if (!coverError) coverUrl = cover?.signedUrl || null; }
+      delivered.push({ name: item.product_name, slug: item.product_slug, quantity: item.quantity, format: product.format || null, cover_url: coverUrl, files: [{ name: item.protected_display_name, url: signed.signedUrl, expires_in_seconds: 300, file_size_bytes: fileAsset?.file_size_bytes ?? null, mime_type: fileAsset?.mime_type ?? null }] });
     }
     return reply(200, {
       status: "paid",

@@ -22,13 +22,32 @@ Deno.serve(async request => {
         const { data: signed, error: signingError } = await service.storage.from("lbc-digital-previews").createSignedUrl(asset.storage_path, 3600);
         if (signingError) throw signingError;
         asset.url = signed.signedUrl;
+        delete asset.storage_path;
       }
     }
     for (const promotion of data?.promotions || []) {
+      if (!promotion.banner_path) { promotion.banner_url = ""; continue; }
       const { data: signed, error: signingError } = await service.storage.from("lbc-digital-previews").createSignedUrl(promotion.banner_path, 3600);
       if (signingError) throw signingError;
       promotion.banner_url = signed.signedUrl;
+      delete promotion.banner_path;
     }
-    return reply(200, data || { categories: [], products: [] }, origin);
+    const placements = ["storefront","product_detail","cart","recovery","delivery","footer"];
+    const campaignResults = await Promise.all(placements.map(p_placement => service.rpc("list_active_digital_product_campaigns", { p_placement })));
+    const campaignError = campaignResults.find(result => result.error)?.error;
+    if (campaignError) console.warn("Optional campaign query unavailable");
+    const internalCampaigns = [...new Map(campaignResults.flatMap(result => result.error ? [] : (result.data || [])).map(campaign => [campaign.id, campaign])).values()];
+    for (const campaign of internalCampaigns) {
+      if (campaign.banner_path) {
+        const { data: signed, error: signingError } = await service.storage.from("lbc-digital-previews").createSignedUrl(campaign.banner_path, 3600);
+        if (signingError) console.warn("Optional campaign image unavailable");
+        campaign.banner_url = signed?.signedUrl || "";
+      }
+    }
+    const campaigns = internalCampaigns.map(({id,campaign_type,title,body,product_id,destination_url,placements,priority,starts_at,ends_at,banner_url}) =>
+      ({id,campaign_type,title,body,product_id,destination_url,placements,priority,starts_at,ends_at,banner_url}));
+    const storefront = data || { categories: [], products: [], promotions: [] };
+    storefront.campaigns = campaigns;
+    return reply(200, storefront, origin);
   } catch (error) { return reply(500, { error: error?.message || "Published products could not be loaded." }, origin); }
 });

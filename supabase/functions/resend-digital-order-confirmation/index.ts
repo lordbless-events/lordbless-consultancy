@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { renderDigitalEmail } from "../_shared/digitalEmail.ts";
 
 const url = Deno.env.get("SUPABASE_URL");
 const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
@@ -71,11 +72,11 @@ Deno.serve(async request => {
     const testNotice = order.environment === "test"
       ? "This was a test-mode transaction; no real payment was received. It may provide a receipt and the designated harmless test file only; it never unlocks commercial products."
       : "Your official receipt and any available secure download access can be retrieved using the purchase recovery form.";
-    const html = `<p>Hello ${escapeHtml(order.customer_name)},</p><p>This is a re-sent payment confirmation for LORDBLESS Digital Products order <strong>${escapeHtml(order.order_reference)}</strong>.</p><p>${testNotice}</p><p>Receipt: <strong>${escapeHtml(receipt.receipt_number)}</strong></p><p>Open <a href="${escapeHtml(recoveryUrl.toString())}">your purchase page</a> and enter your purchaser email to request a one-time recovery code.</p><p>Payment reference: ${escapeHtml(attempt.provider_reference)}</p><p>LORDBLESS CONSULTANCY</p>`;
+    const email = renderDigitalEmail({ preheader: "Your purchase confirmation and receipt details.", heading: "Purchase confirmation", name: order.customer_name, bodyHtml: `<p>This is a re-sent confirmation for order <strong>${escapeHtml(order.order_reference)}</strong>.</p><p>${testNotice}</p><p>Receipt: <strong>${escapeHtml(receipt.receipt_number)}</strong><br>Payment reference: ${escapeHtml(attempt.provider_reference)}</p><p>Use your purchaser email to request a one-time recovery code before viewing the receipt or downloads.</p>`, textBody: `Confirmation for order ${order.order_reference}. ${testNotice} Receipt ${receipt.receipt_number}. Payment reference ${attempt.provider_reference}. Use the purchase page to request a one-time recovery code.`, actionUrl: recoveryUrl.toString(), actionLabel: "Retrieve receipt and purchase" });
     const mail = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: emailFrom, to: [order.customer_email], subject: `Payment confirmation re-sent · ${order.order_reference}`, html }),
+      body: JSON.stringify({ from: emailFrom, to: [order.customer_email], subject: `Payment confirmation re-sent · ${order.order_reference}`, html: email.html, text: email.text }),
     });
     if (!mail.ok) {
       console.error("Digital purchase confirmation resend failed", (await mail.text()).slice(0, 300));

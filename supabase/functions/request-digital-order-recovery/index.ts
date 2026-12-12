@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { renderDigitalEmail } from "../_shared/digitalEmail.ts";
 
 const url = Deno.env.get("SUPABASE_URL");
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -102,11 +103,11 @@ Deno.serve(async request => {
         consumed_at: null,
       }, { onConflict: "payment_attempt_id" });
       if (saveError) throw saveError;
-      const html = `<p>Hello ${escapeHtml(order.customer_name)},</p><p>Your LORDBLESS purchase recovery code is:</p><p style="font-size:28px;font-weight:bold;letter-spacing:6px">${code}</p><p>It expires in 15 minutes and can be used once. If you did not request it, you can ignore this email.</p><p>Order: ${escapeHtml(order.order_reference)}</p><p>LORDBLESS CONSULTANCY</p>`;
+      const email = renderDigitalEmail({ preheader: "Your one-time digital purchase recovery code.", heading: "Secure purchase recovery", name: order.customer_name, security: true, bodyHtml: `<p>Your one-time purchase recovery code is:</p><p style="font-size:30px;font-weight:bold;letter-spacing:7px;color:#004d3c">${code}</p><p>It expires in 15 minutes and can be used once. If you did not request this, ignore this message.</p><p>Order reference: <strong>${escapeHtml(order.order_reference)}</strong></p>`, textBody: `Your one-time purchase recovery code is ${code}. It expires in 15 minutes and can be used once. If you did not request it, ignore this message. Order reference: ${order.order_reference}.` });
       const mail = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ from: emailFrom, to: [email], subject: "Your digital purchase recovery code", html }),
+        body: JSON.stringify({ from: emailFrom, to: [email], subject: "Your secure purchase recovery code · LORDBLESS", html: email.html, text: email.text }),
       });
       if (!mail.ok) {
         await service.from("digital_product_recovery_codes").update({ consumed_at: new Date().toISOString() }).eq("payment_attempt_id", attempt.id);

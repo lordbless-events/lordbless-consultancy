@@ -32,3 +32,15 @@ verify_jwt = false
 verify_jwt = false
 [functions.check-digital-order-status]
 verify_jwt = false
+
+[functions.save-digital-product-cart]
+verify_jwt = false
+
+[functions.manage-digital-product-cart]
+verify_jwt = false
+
+[functions.process-digital-product-cart-reminders]
+verify_jwt = false
+
+[functions.record-digital-product-campaign-event]
+verify_jwt = false

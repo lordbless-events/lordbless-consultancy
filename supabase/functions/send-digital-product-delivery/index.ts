@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { renderDigitalEmail } from "../_shared/digitalEmail.ts";
 
 const url = Deno.env.get("SUPABASE_URL");
 const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
@@ -47,8 +48,9 @@ Deno.serve(async request => {
       if (storageError || !data?.signedUrl) throw storageError || new Error("A secure temporary download link could not be created.");
       deliveryUrl = data.signedUrl;
     }
-    const html = `<p>Hello ${esc(delivery.customer_name)},</p><p>Your requested digital product delivery is ready for request <strong>${esc(delivery.request_reference)}</strong>.</p><p><strong>${esc(delivery.display_name)}</strong></p><p>${esc(delivery.access_instructions).replaceAll("\n", "<br>")}</p><p><a href="${esc(deliveryUrl)}">Open your secure delivery</a></p>${delivery.delivery_type === "protected_file" ? "<p>This secure download link expires after 24 hours. Contact LORDBLESS CONSULTANCY if you need a renewed link.</p>" : ""}<p>LORDBLESS CONSULTANCY</p>`;
-    const sent = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" }, body: JSON.stringify({ from: emailFrom, to: [delivery.customer_email], subject: `Your digital delivery · ${delivery.request_reference}`, html }) });
+    const expiresNote = delivery.delivery_type === "protected_file" ? " This secure link expires after 24 hours. Contact support if it needs renewal." : "";
+    const email = renderDigitalEmail({ preheader: "Your requested digital product delivery is ready.", heading: "Your digital delivery", name: delivery.customer_name, bodyHtml: `<p>Your requested delivery for <strong>${esc(delivery.request_reference)}</strong> is ready.</p><p><strong>${esc(delivery.display_name)}</strong></p><p>${esc(delivery.access_instructions).replaceAll("\n", "<br>")}</p>${delivery.delivery_type === "protected_file" ? "<p>This secure link expires after 24 hours. Contact support if it needs renewal.</p>" : ""}`, textBody: `Your requested delivery ${delivery.display_name} is ready. ${delivery.access_instructions}${expiresNote}`, actionUrl: deliveryUrl, actionLabel: "Open secure delivery" });
+    const sent = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" }, body: JSON.stringify({ from: emailFrom, to: [delivery.customer_email], subject: `Your digital delivery · ${delivery.request_reference}`, html: email.html, text: email.text }) });
     if (!sent.ok) {
       const { error: completionError } = await service.rpc("complete_digital_product_delivery_send", { p_delivery_id: deliveryId, p_sent: false, p_actor_id: actorId }); if (completionError) throw completionError; startedDeliveryId = "";
       console.error("Digital delivery email failed", sent.status);
