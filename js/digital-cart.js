@@ -72,20 +72,20 @@
   }
   function render() {
     if(catalogueLoaded){cart = cart.filter(row => lookup(row.slug)); saved = saved.filter(row => lookup(row.slug));} persist();
-    document.querySelector("[data-cart-layout]").hidden = cart.length === 0 && saved.length === 0;
-    document.querySelector("[data-cart-empty]").hidden = cart.length !== 0 || saved.length !== 0;
+    document.querySelector("[data-cart-layout]").hidden = cart.length === 0;
+    document.querySelector("[data-cart-empty]").hidden = cart.length !== 0;
     document.querySelector("[data-cart-lines]").innerHTML = cart.map(row => card(row, false)).join("");
     document.querySelector("[data-saved-lines]").innerHTML = saved.map(row => card(row, true)).join("");
     document.querySelector("[data-saved-section]").hidden = saved.length === 0;
     const rows = cart.map(row => ({row, item: lookup(row.slug)})).filter(x => x.item), currencies = [...new Set(rows.map(x => x.item.currency || "GHS"))];
     const total = rows.reduce((sum, x) => sum + Number(price(x.item) || 0) * x.row.quantity, 0);
-    document.querySelector("[data-cart-totals]").innerHTML = rows.map(x => '<p class="cart-total-line"><span>' + esc(x.item.name) + ' × ' + x.row.quantity + '</span><strong>' + (price(x.item) == null ? "On request" : amount(price(x.item) * x.row.quantity, x.item.currency || "GHS")) + '</strong></p>').join("") + (rows.length ? '<p class="cart-total-final"><span>Current catalogue total</span><strong>' + (currencies.length === 1 ? amount(total, currencies[0]) : "Multiple currencies") + '</strong></p>' : saved.length ? "Saved-for-later resources are shown beside this summary." : "Your cart is empty.");
+    document.querySelector("[data-cart-totals]").innerHTML = rows.map(x => '<p class="cart-total-line"><span>' + esc(x.item.name) + ' × ' + x.row.quantity + '</span><strong>' + (price(x.item) == null ? "On request" : amount(price(x.item) * x.row.quantity, x.item.currency || "GHS")) + '</strong></p>').join("") + (rows.length ? '<p class="cart-total-final"><span>Current catalogue total</span><strong>' + (currencies.length === 1 ? amount(total, currencies[0]) : "Multiple currencies") + '</strong></p>' : saved.length ? "Saved products are listed below the save-cart card." : "Your cart is empty.");
     document.querySelector("[data-cart-checkout]").disabled = cart.length === 0;
     const excluded = new Set([...cart, ...saved].map(row => row.slug));
     const related = products.filter(item => !excluded.has(item.slug) && !item.is_test_product && (item.is_featured || (rows[0] && item.category_id === rows[0].item.category_id))).slice(0, 4);
     document.querySelector("[data-cart-recommendations]").hidden = related.length === 0;
     document.querySelector("[data-recommendation-title]").textContent = rows.length ? "Complementary resources" : "Explore featured resources";
-    document.querySelector("[data-recommendations]").innerHTML = related.map(item => '<article class="cart-recommendation">' + (cover(item) ? '<img src="' + esc(cover(item)) + '" alt="" loading="lazy">' : "") + '<h3>' + esc(item.name) + '</h3><p>' + esc(item.short_description || "") + '</p><strong>' + (price(item) == null ? "Price on request" : amount(price(item), item.currency || "GHS")) + '</strong><a href="digital-products.html?product=' + encodeURIComponent(item.slug) + '">View resource</a></article>').join("");
+    document.querySelector("[data-recommendations]").innerHTML = related.map(item => '<article class="cart-recommendation">' + (cover(item) ? '<img src="' + esc(cover(item)) + '" alt="" loading="lazy">' : "") + '<h3>' + esc(item.name) + '</h3><p>' + esc(item.short_description || "") + '</p><strong class="cart-recommendation-price">' + (price(item) == null ? "Price on request" : amount(price(item), item.currency || "GHS")) + '</strong><a href="digital-products.html?product=' + encodeURIComponent(item.slug) + '">View resource</a></article>').join("");
     status.textContent = cart.length ? cart.reduce((sum, row) => sum + row.quantity, 0) + " item(s) in your cart. Prices reflect the current catalogue." : "";
   }
   document.addEventListener("click", event => {
