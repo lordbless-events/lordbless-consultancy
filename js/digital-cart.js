@@ -8,7 +8,7 @@
   let sessionToken = localStorage.getItem(sessionKey) || "", reminderConsent = false, catalogueLoaded = false, cartRevision = 0, pendingLinkAction = null;
   const amount = (n, currency) => currency + " " + Number(n || 0).toFixed(2);
   const safeCampaignUrl = raw => { if(typeof raw!=="string"||raw.startsWith("//")||raw.includes("\\")||/%5c|%2f%2f/i.test(raw)||/[\u0000-\u0020\u007f]/.test(raw))return "digital-products.html#products";try{const url=new URL(raw,location.origin);return url.origin===location.origin||url.protocol==="https:"?url.href:"digital-products.html#products";}catch{return "digital-products.html#products";} };
-  const count = () => { document.querySelector("[data-cart-count]").textContent = String(cart.reduce((sum, row) => sum + row.quantity, 0)); };
+  const count = () => { const quantity=cart.reduce((sum,row)=>sum+row.quantity,0);const badge=document.querySelector("[data-cart-count]");if(badge)badge.textContent=String(quantity);const link=document.querySelector(".store-cart");if(link)link.setAttribute("aria-label",`Shopping cart, ${quantity} ${quantity===1?"item":"items"}`); };
   function persist() { localStorage.setItem(cartKey, JSON.stringify(cart)); localStorage.setItem(savedKey, JSON.stringify(saved)); count(); }
   const lookup = slug => products.find(row => row.slug === slug);
   const price = item => item.promotional_price ?? item.price;
@@ -72,20 +72,21 @@
   }
   function render() {
     if(catalogueLoaded){cart = cart.filter(row => lookup(row.slug)); saved = saved.filter(row => lookup(row.slug));} persist();
-    document.querySelector("[data-cart-layout]").hidden = cart.length === 0;
-    document.querySelector("[data-cart-empty]").hidden = cart.length !== 0;
+    document.querySelector("[data-cart-layout]").hidden = cart.length === 0 && saved.length === 0;
+    document.querySelector("[data-cart-empty]").hidden = cart.length !== 0 || saved.length !== 0;
     document.querySelector("[data-cart-lines]").innerHTML = cart.map(row => card(row, false)).join("");
     document.querySelector("[data-saved-lines]").innerHTML = saved.map(row => card(row, true)).join("");
     document.querySelector("[data-saved-section]").hidden = saved.length === 0;
     const rows = cart.map(row => ({row, item: lookup(row.slug)})).filter(x => x.item), currencies = [...new Set(rows.map(x => x.item.currency || "GHS"))];
     const total = rows.reduce((sum, x) => sum + Number(price(x.item) || 0) * x.row.quantity, 0);
-    document.querySelector("[data-cart-totals]").innerHTML = rows.map(x => '<p class="cart-total-line"><span>' + esc(x.item.name) + ' × ' + x.row.quantity + '</span><strong>' + (price(x.item) == null ? "On request" : amount(price(x.item) * x.row.quantity, x.item.currency || "GHS")) + '</strong></p>').join("") + (rows.length ? '<p class="cart-total-final"><span>Current catalogue total</span><strong>' + (currencies.length === 1 ? amount(total, currencies[0]) : "Multiple currencies") + '</strong></p>' : "Your cart is empty.");
+    document.querySelector("[data-cart-totals]").innerHTML = rows.map(x => '<p class="cart-total-line"><span>' + esc(x.item.name) + ' × ' + x.row.quantity + '</span><strong>' + (price(x.item) == null ? "On request" : amount(price(x.item) * x.row.quantity, x.item.currency || "GHS")) + '</strong></p>').join("") + (rows.length ? '<p class="cart-total-final"><span>Current catalogue total</span><strong>' + (currencies.length === 1 ? amount(total, currencies[0]) : "Multiple currencies") + '</strong></p>' : saved.length ? "Saved-for-later resources are shown beside this summary." : "Your cart is empty.");
+    document.querySelector("[data-cart-checkout]").disabled = cart.length === 0;
     const excluded = new Set([...cart, ...saved].map(row => row.slug));
     const related = products.filter(item => !excluded.has(item.slug) && !item.is_test_product && (item.is_featured || (rows[0] && item.category_id === rows[0].item.category_id))).slice(0, 4);
     document.querySelector("[data-cart-recommendations]").hidden = related.length === 0;
     document.querySelector("[data-recommendation-title]").textContent = rows.length ? "Complementary resources" : "Explore featured resources";
     document.querySelector("[data-recommendations]").innerHTML = related.map(item => '<article class="cart-recommendation">' + (cover(item) ? '<img src="' + esc(cover(item)) + '" alt="" loading="lazy">' : "") + '<h3>' + esc(item.name) + '</h3><p>' + esc(item.short_description || "") + '</p><strong>' + (price(item) == null ? "Price on request" : amount(price(item), item.currency || "GHS")) + '</strong><a href="digital-products.html?product=' + encodeURIComponent(item.slug) + '">View resource</a></article>').join("");
-    status.textContent = cart.length ? cart.reduce((sum, row) => sum + row.quantity, 0) + " item(s) in your cart. Prices reflect the current catalogue." : "Your cart is empty.";
+    status.textContent = cart.length ? cart.reduce((sum, row) => sum + row.quantity, 0) + " item(s) in your cart. Prices reflect the current catalogue." : "";
   }
   document.addEventListener("click", event => {
     if(syncing && event.target.closest("[data-save],[data-move],[data-remove]")){saveStatus.textContent="Cart is syncing. Please try again.";return;}
@@ -118,9 +119,11 @@
     const hash=location.hash;
     if(hash.startsWith("#unsubscribe=")){
       const unsubscribeToken=decodeURIComponent(hash.slice(13));history.replaceState(null,"",location.pathname+location.search);pendingLinkAction={type:"unsubscribe",token:unsubscribeToken};
+      document.querySelector(".lbc-cart-account details").open=true;
       document.querySelector("[data-cart-link-message]").textContent="Confirm that you want to stop cart reminder emails. This will not affect order or delivery messages.";document.querySelector("[data-cart-link-confirm]").textContent="Stop cart reminders";document.querySelector("[data-cart-link-action]").hidden=false;
     }else if(hash.startsWith("#restore=")){
       const restoreToken=decodeURIComponent(hash.slice(9));history.replaceState(null,"",location.pathname+location.search);pendingLinkAction={type:"restore",token:restoreToken};
+      document.querySelector(".lbc-cart-account details").open=true;
       document.querySelector("[data-cart-link-message]").textContent="Continue to restore your saved cart on this device.";document.querySelector("[data-cart-link-confirm]").textContent="Restore saved cart";document.querySelector("[data-cart-link-action]").hidden=false;
     }else if(sessionToken){
       const {data,error}=await callCart({action:"get"});if(error){localStorage.removeItem(sessionKey);sessionToken="";}else acceptRemote(data);
@@ -128,6 +131,11 @@
     const {data,error}=await lordblessSupabase.functions.invoke("get-digital-storefront",{body:{}});
     if(error)throw error;products=Array.isArray(data?.products)?data.products:[];catalogueLoaded=true;
     const campaigns=Array.isArray(data?.campaigns)?data.campaigns.filter(x=>x.placements?.includes("cart")&&x.campaign_type!=="announcement"):[];const metricKey="lbc.digital-products.metrics-session.v1";let metricSession=localStorage.getItem(metricKey);if(!metricSession){metricSession=crypto.randomUUID();localStorage.setItem(metricKey,metricSession);}const campaignHost=document.querySelector("[data-cart-campaign-placement]");campaignHost.hidden=!campaigns.length;campaignHost.addEventListener("click",event=>{const link=event.target.closest("[data-campaign-link]");if(link)void lordblessSupabase.functions.invoke("record-digital-product-campaign-event",{body:{campaign_id:link.dataset.campaignLink,event_type:"click",placement:"cart",anonymous_session_id:metricSession}});});campaigns.forEach(c=>{const key="lbc.digital-products.campaign-view."+c.id+".cart";if(!sessionStorage.getItem(key)){sessionStorage.setItem(key,"1");void lordblessSupabase.functions.invoke("record-digital-product-campaign-event",{body:{campaign_id:c.id,event_type:"impression",placement:"cart",anonymous_session_id:metricSession}});}});campaignHost.innerHTML=campaigns.map(c=>{const product=products.find(p=>p.id===c.product_id),image=c.banner_url||cover(product||{}),raw=c.destination_url||(product?"digital-products.html?product="+encodeURIComponent(product.slug):"digital-products.html#products"),url=safeCampaignUrl(raw);return '<a class="store-campaign-card" href="'+esc(url)+'" data-campaign-link="'+esc(c.id)+'" data-campaign-placement="cart">'+(image?'<img src="'+esc(image)+'" alt="" loading="lazy">':'')+'<span class="campaign-copy"><strong>'+esc(c.title)+'</strong><span>'+esc(c.body||"")+'</span><b>Explore &rarr;</b></span></a>';}).join("");
+    const promotions=Array.isArray(data?.promotions)?data.promotions:[];
+    const promotionsHost=document.querySelector("[data-cart-promotions]");
+    const activePromotions=promotions.filter(p=>products.some(item=>item.id===p.product_id&&!item.is_test_product));
+    promotionsHost.hidden=!activePromotions.length;
+    promotionsHost.innerHTML=activePromotions.map(p=>{const product=products.find(item=>item.id===p.product_id);return '<a class="store-promotion" href="digital-products.html?product='+encodeURIComponent(product.slug)+'" data-promotion-product="'+esc(p.product_id)+'">'+(p.banner_url?'<img src="'+esc(p.banner_url)+'" alt="" loading="lazy">':'')+'<span>'+esc(p.title)+'</span><strong>Explore offer <span aria-hidden="true">→</span></strong></a>';}).join("");
     render();
   }
   void init().catch(()=>{status.textContent="The catalogue or saved-cart service is unavailable. Your browser cart remains stored; refresh to try again.";});

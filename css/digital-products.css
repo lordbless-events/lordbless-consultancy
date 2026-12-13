@@ -51,3 +51,47 @@
 @page receipt-a4{size:A4 portrait;margin:14mm}
 .receipt-print{page:receipt-a5}.receipt-paper-a4 .receipt-print{page:receipt-a4}
 @media print{[data-receipt-size]{display:none!important}.receipt-print{max-width:none;margin:0;padding:0;border:0;border-radius:0;font-size:9pt}.receipt-header .receipt-logo{width:42mm;max-height:15mm}.receipt-title h3{font-size:14pt}.receipt-table{font-size:8pt}.receipt-table thead{display:table-header-group}.receipt-table tr{break-inside:avoid}.receipt-table th,.receipt-table td{padding:4pt 3pt}.receipt-footer{font-size:7.5pt}.recovery-result{max-width:none!important;margin:0!important}.receipt-test-warning{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+
+/* Assignment 007A: cart controls and summary are compact, responsive, and accessible. */
+.store-cart{display:inline-flex;align-items:center;justify-content:center;gap:6px;max-width:calc(100vw - 32px);white-space:nowrap;flex:0 0 auto}
+.store-cart svg{display:block;flex:none}
+.store-portfolio-categories{display:flex;flex-wrap:wrap;gap:7px;max-width:520px;margin:0 0 18px;padding:0;list-style:none}
+.store-portfolio-categories li{padding:5px 9px;border:1px solid #c9ddd4;border-radius:999px;background:#fffdfa;color:#07513f;font-size:11px;font-weight:700;line-height:1.35}
+.cart-page{min-width:0;padding-top:clamp(20px,3vw,34px);padding-bottom:38px}
+.cart-page>*{min-width:0}
+.cart-intro{margin-bottom:14px}
+.cart-live-status{margin:0 0 8px;min-height:0}
+.cart-layout{grid-template-columns:minmax(0,1.7fr) minmax(270px,.8fr);gap:18px}
+.cart-lines,.cart-saved>div{gap:10px}
+.cart-line{grid-template-columns:clamp(92px,15vw,150px) minmax(0,1fr);gap:14px;padding:13px}
+.cart-line-cover{min-width:0;min-height:120px}
+.cart-line-info,.cart-summary{min-width:0;overflow-wrap:anywhere}
+.cart-summary{padding:16px}
+.lbc-cart-account{margin-top:20px;padding:0;border:1px solid var(--dp-border);border-radius:12px;background:#fff;box-shadow:var(--dp-shadow)}
+.lbc-cart-account>details{padding:12px 15px}
+.lbc-cart-account summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:5px 12px;cursor:pointer;list-style:none}
+.lbc-cart-account summary::-webkit-details-marker{display:none}
+.lbc-cart-account summary strong{color:var(--dp-emerald);font-family:Montserrat,sans-serif;font-size:15px}
+.lbc-cart-account summary span{color:#59635f;font-size:12px}
+.lbc-cart-account details[open] summary{padding-bottom:10px;border-bottom:1px solid var(--dp-border);margin-bottom:12px}
+.lbc-cart-account form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end;gap:11px}
+.lbc-cart-account form>label:not(.cart-reminder-choice){display:grid;gap:5px;color:#36463f;font-size:12px;font-weight:700}
+.lbc-cart-account input[type=email],.lbc-cart-account input[autocomplete=one-time-code]{width:100%;min-width:0;min-height:44px;padding:10px 12px;border:1px solid #bdcec5;border-radius:8px;background:#fffdfa;color:var(--dp-graphite);font:14px "Open Sans",sans-serif}
+.lbc-cart-account input:focus-visible{outline:3px solid #f46a25;outline-offset:2px}
+.lbc-cart-account .cart-reminder-choice{display:flex;grid-column:1/-1;align-items:flex-start;gap:9px;color:#46554e;font-size:12px;font-weight:400;line-height:1.45}
+.lbc-cart-account .cart-reminder-choice input{width:18px;height:18px;min-height:18px;flex:0 0 18px;margin:1px 0 0;accent-color:#006b54}
+.lbc-cart-account form .store-button{justify-self:start}
+.lbc-cart-account [data-cart-code-form]{margin-top:12px}
+.lbc-cart-account [data-cart-link-action]{padding:10px 0}
+.cart-recommendations,.cart-promotions{margin-top:26px}
+.cart-recommendations h2{margin-bottom:12px}
+.cart-recommendations>div{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}
+.cart-recommendation{min-width:0;overflow-wrap:anywhere}
+.cart-promotions.store-promotions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;padding:0;border:0;background:transparent}
+.cart-promotions[hidden]{display:none}
+.cart-promotions .store-promotion{min-width:0}
+.cart-empty{margin:10px 0;padding:30px 18px}
+.cart-empty[hidden]{display:none}
+.cart-save [hidden],[data-cart-layout][hidden],[data-cart-recommendations][hidden]{display:none!important}
+@media(max-width:760px){.cart-layout{grid-template-columns:minmax(0,1fr)}.cart-summary{position:static}.cart-summary .store-button{min-height:46px}.cart-line{grid-template-columns:clamp(82px,26vw,120px) minmax(0,1fr)}.lbc-cart-account form{grid-template-columns:minmax(0,1fr)}.lbc-cart-account form .store-button{width:100%}.lbc-cart-account .cart-reminder-choice{grid-column:1}.store-portfolio-categories{margin-bottom:14px}}
+@media(max-width:400px){.cart-page{padding-inline:13px}.cart-line{gap:10px;padding:10px}.cart-line-cover{min-height:92px}.cart-line-info h3{font-size:15px}.cart-line-actions button{padding-inline:9px}.store-portfolio-categories li{font-size:10px}}

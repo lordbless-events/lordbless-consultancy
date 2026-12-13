@@ -11,7 +11,7 @@
   const escape = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));
   const cartKey = "lbc.digital-products.cart.v1";
   try { state.cart = JSON.parse(localStorage.getItem(cartKey) || "[]").filter(item => item && typeof item.slug === "string" && Number.isInteger(item.quantity) && item.quantity > 0); } catch { state.cart = []; }
-  function saveCart() { localStorage.setItem(cartKey, JSON.stringify(state.cart)); document.querySelector("[data-cart-count]").textContent = String(state.cart.reduce((n, item) => n + item.quantity, 0)); }
+  function saveCart() { localStorage.setItem(cartKey, JSON.stringify(state.cart)); const quantity=state.cart.reduce((n,item)=>n+item.quantity,0);const badge=document.querySelector("[data-cart-count]");if(badge)badge.textContent=String(quantity);document.querySelector(".store-cart")?.setAttribute("aria-label",`Shopping cart, ${quantity} ${quantity===1?"item":"items"}`); }
   function imageUrl(asset) { return asset?.url || ""; }
   function canCheckout(product) { return liveCheckoutApproved && state.gatewayEnvironment === "live" && product?.direct_checkout_available === true; }
   function canAddToCart(product) { return !!product && product.is_test_product !== true && product.product_type === "ready_made" && product.delivery_method === "protected_download" && Number(product.price)>0 && product.currency === "GHS"; }
