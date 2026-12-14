@@ -3,56 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Review your LORDBLESS Digital Products cart.">
-  <title>Shopping Cart | LORDBLESS CONSULTANCY</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/digital-products.css?v=20261213-007bb">
+  <meta name="robots" content="noindex">
+  <title>Opening your LORDBLESS cart</title>
+  <script>
+    (() => {
+      const target = new URL("digital-products.html", location.href);
+      target.search = location.search;
+      target.hash = location.hash;
+      if (!target.hash && !target.searchParams.has("checkout")) target.searchParams.set("cart", "1");
+      location.replace(target.href);
+    })();
+  </script>
 </head>
-<body class="digital-store">
-  <header class="store-header">
-    <a href="index.html" aria-label="LORDBLESS main website"><img src="LORDBLESS_Brand_Assets/PNG/02_Horizontal_No_Tagline.png" alt="LORDBLESS CONSULTANCY"></a>
-    <nav aria-label="Store navigation"><a href="index.html">Main website</a><a href="digital-products.html#products">Products</a></nav>
-    <a class="store-cart" href="digital-cart.html" aria-current="page" aria-label="Shopping cart, 0 items">
-      <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="19" cy="21" r="1"></circle><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6L23 6H6"></path></svg>
-      <span class="store-cart-label">Cart</span><span class="store-cart-count" data-cart-count>0</span>
-    </a>
-    <button type="button" class="store-menu" aria-label="Toggle navigation" aria-expanded="false">&#9776;</button>
-  </header>
-  <main class="cart-page">
-    <section class="cart-intro"><p class="store-kicker">LEARN. CREATE. GROW.</p><h1>Your Shopping Cart</h1><p>Review your selected digital resources. Current catalogue availability and prices are shown below.</p></section>
-    <p class="store-status cart-live-status" data-cart-status role="status" aria-live="polite">Loading your cart…</p>
-    <section class="cart-layout" data-cart-layout hidden>
-      <div>
-        <div class="cart-lines" data-cart-lines></div>
-        <a class="cart-continue" href="digital-products.html#products">← Continue shopping</a>
-      </div>
-      <aside class="cart-summary"><h2>Order summary</h2><div data-cart-totals></div><p>Online checkout is not yet available. Reviewing your selection creates no order and starts no payment.</p><button class="store-button" type="button" data-cart-checkout>Review multi-product order</button><section class="cart-review" data-cart-review hidden aria-live="polite"></section><a href="mailto:info@lordblessconsultancy.com?subject=Digital%20Products%20Cart%20Support">Ask us about these products</a></aside>
-    </section>
-    <section class="cart-empty" data-cart-empty hidden><svg class="cart-empty-icon" viewBox="0 0 48 48" aria-hidden="true"><circle cx="18" cy="41" r="2"></circle><circle cx="37" cy="41" r="2"></circle><path d="M3 5h6l5 25h25l5-18H11"></path><path d="M18 14h18m-9-9v18"></path></svg><h2>Your cart is empty.</h2><p>Discover useful digital products and add your favourites to your cart.</p><a class="store-button" href="digital-products.html#products">Explore Digital Products</a></section>
-    <section class="cart-save lbc-cart-account">
-      <details>
-        <summary><strong>Save or restore your cart</strong><span>Access your saved cart on another device.</span></summary>
-        <section data-cart-link-action hidden><p data-cart-link-message></p><button class="store-button" type="button" data-cart-link-confirm></button></section>
-        <form data-cart-save-form>
-          <label>Email address<input name="email" type="email" autocomplete="email" maxlength="254" required></label>
-          <label class="cart-reminder-choice"><input type="checkbox" name="reminder_consent"><span>I would like to receive cart reminders. This does not subscribe me to marketing.</span></label>
-          <button class="store-button" type="submit">Send email verification code</button>
-        </form>
-        <form data-cart-code-form hidden><label>Six-digit email code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label><button class="store-button" type="submit">Verify email and restore cart</button></form>
-        <p class="store-status" data-cart-save-status role="status" aria-live="polite"></p>
-        <button type="button" class="cart-signout" data-cart-signout hidden>Sign out of saved cart on this device</button>
-      </details>
-    </section>
-    <section class="cart-saved cart-saved-after-save" data-saved-section hidden><h2>Saved for later</h2><div data-saved-lines></div></section>
-    <section class="cart-recommendations" data-cart-recommendations hidden><h2 data-recommendation-title>Complementary resources</h2><div data-recommendations></div></section>
-    <section class="store-campaign-placement cart-campaign-placement" data-cart-campaign-placement="cart" hidden></section>
-    <section class="store-promotions cart-promotions" data-cart-promotions hidden></section>
-  </main>
-  <footer class="store-footer"><a class="store-footer-brand" href="index.html"><img src="LORDBLESS_Brand_Assets/PNG/07_White_Tagline.png" alt="LORDBLESS CONSULTANCY — Connecting People. Moving Possibilities."></a><p>Learn. Create. Grow.</p><nav><a href="mailto:info@lordblessconsultancy.com">Email support</a><a href="digital-products.html">Digital Products</a></nav></footer>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="js/supabase-config.js"></script>
-  <script src="js/digital-cart.js?v=20261213-007bb" defer></script>
+<body>
+  <p>Your cart has moved to the LORDBLESS Digital Products storefront. If you are not redirected, <a href="digital-products.html?cart=1">open the storefront cart</a>.</p>
 </body>
 </html>
