@@ -9789,3 +9789,15 @@ body { background: var(--lbc-ivory); color: var(--lbc-graphite); }
     .admin-application-form-grid { grid-template-columns: minmax(0,1fr); }
     .admin-application-card-heading { flex-wrap: wrap; }
 }
+.lbc-settings-agreement-draft,.lbc-settings-agreement-new { margin: 14px 0; padding: 14px; border: 1px solid #e7e2d9; border-radius: 9px; background: #fffdfa; }
+.lbc-settings-agreement-draft summary,.lbc-settings-agreement-new summary { color: #004d3c; font-weight: 700; cursor: pointer; }
+.lbc-settings-agreement-draft form,.lbc-settings-agreement-new form { display: grid; gap: 12px; margin-top: 12px; }
+.lbc-settings-agreement-draft label,.lbc-settings-agreement-new label { display: grid; gap: 5px; font-size: 13px; font-weight: 700; }
+.lbc-settings-agreement-draft input:not([type="checkbox"]),.lbc-settings-agreement-draft textarea,.lbc-settings-agreement-new input,.lbc-settings-agreement-new textarea { width: 100%; min-width: 0; padding: 9px 10px; border: 1px solid #cbd6d1; border-radius: 7px; background: #fff; color: #262a28; font: 13px/1.5 "Open Sans",Arial,sans-serif; }
+.lbc-settings-agreement-draft textarea,.lbc-settings-agreement-new textarea { resize: vertical; font-family: ui-monospace,Consolas,monospace; }
+.lbc-settings-agreement-draft .lbc-settings-checkbox { display: flex; align-items: flex-start; gap: 8px; }
+.lbc-settings-agreement-draft .lbc-settings-checkbox input { flex: none; margin-top: 2px; accent-color: #006b54; }
+.lbc-settings-agreement-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.lbc-settings-agreement-versions { padding: 10px 12px; border-radius: 8px; background: #eaf4f0; }
+.lbc-settings-agreement-versions p { margin: 5px 0; }
+.client-service-agreement-status .section-header { align-items: center; }

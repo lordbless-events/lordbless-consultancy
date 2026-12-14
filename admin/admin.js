@@ -5381,11 +5381,17 @@ async function renderAdminDocuments() {
 
                 </section>
 
+                <section class="lbc-document-section" data-system-agreement-documents>
+                    <div class="lbc-document-section-header"><div class="lbc-document-section-title"><h3>Signed Client Service Agreements</h3></div></div>
+                    <p role="status">Loading permanent agreement records…</p>
+                </section>
+
             </div>
 
         `;
 
         attachAdminDocumentWorkspaceEvents();
+        void loadAdminSystemAgreementDocuments(appContent.querySelector("[data-system-agreement-documents]"));
 
     } catch (error) {
 
@@ -5407,6 +5413,19 @@ async function renderAdminDocuments() {
             </section>
         `;
 
+    }
+}
+
+async function loadAdminSystemAgreementDocuments(host) {
+    if (!host) return;
+    try {
+        const clientId = LORDBLESS_ADMIN_DOCUMENT_STATE.clientFilter === "all" ? null : LORDBLESS_ADMIN_DOCUMENT_STATE.clientFilter;
+        const { data, error } = await lordblessSupabase.rpc("list_client_service_agreements_for_staff", { p_client_id: clientId });
+        if (error) throw error;
+        const records = Array.isArray(data) ? data : [];
+        host.innerHTML = `<div class="lbc-document-section-header"><div class="lbc-document-section-title"><h3>Signed Client Service Agreements</h3><span>${records.length}</span></div></div>${records.length ? `<div class="lbc-document-table-wrapper"><table class="lbc-document-table"><thead><tr><th>Permanent Client ID</th><th>Client</th><th>Version</th><th>Accepted</th><th>Acceptance reference</th><th>Action</th></tr></thead><tbody>${records.map(item => `<tr><td>${escapeHTML(item.client_code || "Unavailable")}</td><td>${escapeHTML(item.legal_name || "Client")}</td><td>v${escapeHTML(item.version || "")}</td><td>${escapeHTML(formatDate(item.accepted_at))}</td><td>${escapeHTML(item.acceptance_reference || "")}</td><td><a class="lbc-document-btn lbc-document-btn-secondary" href="../service-agreement.html?acceptance=${encodeURIComponent(item.acceptance_id)}" target="_blank" rel="noopener">View signed agreement</a></td></tr>`).join("")}</tbody></table></div>` : '<p>No signed Client Service Agreements are recorded for the selected client scope.</p>'}`;
+    } catch (error) {
+        host.innerHTML = `<div class="lbc-document-section-header"><div class="lbc-document-section-title"><h3>Signed Client Service Agreements</h3></div></div><p role="status">Permanent agreement records are available after the unapplied agreement migration is installed. ${escapeHTML(error?.message || "")}</p>`;
     }
 }
 
@@ -7827,8 +7846,11 @@ function renderAdminEnquiryClientView(enquiry, portalState) {
             canReadAssessment: !autosEnquiry && hasPersistentClient && hasPermission(getCurrentUser(), "finance.read"),
             canCreateAssessment: !autosEnquiry && hasPersistentClient && hasPermission(getCurrentUser(), "finance.requests"),
             canScheduleConsultation: !autosEnquiry && hasPersistentClient && hasPermission(getCurrentUser(), "consultations.manage"),
+            canCompleteConsultation: !autosEnquiry && hasPersistentClient && hasPermission(getCurrentUser(), "consultations.manage"),
             assessmentPayment: autosEnquiry ? null : portalState?.assessmentPayment || null,
             consultationMeeting: autosEnquiry ? null : portalState?.consultationMeeting || null,
+            serviceAgreementStatus: portalState?.serviceAgreementStatus || null,
+            serviceAgreementError: portalState?.serviceAgreementError || "",
             assessmentError: portalState?.assessmentError || "",
             appointments: portalState?.appointments || [],
             appointmentError: portalState?.appointmentError || "",
@@ -8056,6 +8078,8 @@ async function loadAdminAssessmentState(clientId, { includeConsultation = true, 
         documentError: "",
         canReadDocuments: hasPermission(getCurrentUser(), "documents.read") || (isAutos && hasPermission(getCurrentUser(), "autos.manage")),
         clientFollowups: [],
+        serviceAgreementStatus: null,
+        serviceAgreementError: "",
         followupError: "",
         canReadFollowups: hasPermission(getCurrentUser(), "followups.read") || (isAutos && hasPermission(getCurrentUser(), "autos.manage")),
         canWriteFollowups: hasPermission(getCurrentUser(), "followups.write") || (isAutos && hasPermission(getCurrentUser(), "autos.manage"))
@@ -8064,6 +8088,11 @@ async function loadAdminAssessmentState(clientId, { includeConsultation = true, 
     result.clientQuestionnaires = [];
     result.professionalAssessmentHistory = [];
     result.professionalAssessmentError = "";
+    if (isSupabaseClientId(clientId) && hasPermission(getCurrentUser(), "clients.read")) {
+        const { data: agreementStatus, error: agreementError } = await lordblessSupabase.rpc("admin_client_service_agreement_status", { p_client_id: clientId });
+        if (agreementError) result.serviceAgreementError = agreementError.message || "Service agreement status could not be loaded.";
+        else result.serviceAgreementStatus = agreementStatus || null;
+    }
     if (hasPermission(getCurrentUser(), "applications.read")) {
         const [decisionsResult, questionnairesResult, historyResult] = await Promise.all([
             lordblessSupabase.from("client_assessment_decisions")
@@ -8339,6 +8368,24 @@ function bindAdminAssessmentActions(enquiry, portalState) {
         } catch (error) {
             if (message) message.textContent = error?.message || "Unable to cancel the consultation.";
             cancelButton.disabled = false;
+        }
+    });
+
+    const completeConsultationButton = modalContent.querySelector("[data-consultation-complete]");
+    if (completeConsultationButton) completeConsultationButton.addEventListener("click", async () => {
+        completeConsultationButton.disabled = true;
+        const message = modalContent.querySelector("[data-assessment-message]");
+        if (message) message.textContent = "Recording initial consultation completion…";
+        try {
+            const { data, error } = await lordblessSupabase.rpc("mark_initial_client_consultation_completed", {
+                p_client_id: completeConsultationButton.dataset.clientId
+            });
+            if (error) throw error;
+            await refreshAdminClientAssessment(enquiry, portalState,
+                data?.unchanged ? "The initial consultation was already recorded as completed." : "Initial consultation marked completed. The applicable agreement is now available in the Client Portal.");
+        } catch (error) {
+            if (message) message.textContent = error?.message || "Initial consultation completion could not be recorded.";
+            completeConsultationButton.disabled = false;
         }
     });
 

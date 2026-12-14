@@ -255,7 +255,7 @@
         const canSetInstructions = Boolean(
             model.canCreateAssessment && payment?.status === "requested"
         );
-        const canSchedule = Boolean(model.canScheduleConsultation && payment?.status === "paid" && payment?.verification_status === "verified");
+        const canSchedule = Boolean(model.canScheduleConsultation && !meeting?.completed_at && payment?.status === "paid" && payment?.verification_status === "verified");
         const inputs = meetingTimeParts(meeting);
         const outstanding = payment?.status === "paid" && payment?.verification_status === "verified"
             ? 0
@@ -269,7 +269,7 @@
                 ? "Paid and verified"
                 : displayStatus(payment.status || "requested");
         const meetingStatus = meeting
-            ? displayStatus(meeting.status || "scheduled")
+            ? meeting.completed_at ? "Completed" : displayStatus(meeting.status || "scheduled")
             : "Not scheduled";
         const verifiedPayment = payment?.status === "paid" && payment?.verification_status === "verified";
         return `
@@ -323,7 +323,9 @@
                     ${meeting.location ? `<div class="detail-row"><span>Location</span><strong>${escapeClientDetails(meeting.location)}</strong></div>` : ""}
                     ${meeting.meeting_link ? `<div class="detail-row"><span>Meeting link</span><strong>${escapeClientDetails(meeting.meeting_link)}</strong></div>` : ""}
                     ${meeting.instructions ? `<div class="detail-row"><span>Instructions</span><strong>${escapeClientDetails(meeting.instructions)}</strong></div>` : ""}
-                    ${canSchedule && meeting.status === "scheduled" ? `<button type="button" class="button button-secondary" data-consultation-cancel data-client-id="${escapeClientDetails(clientId)}">CANCEL CONSULTATION</button>` : ""}
+                    ${meeting.completed_at ? `<div class="detail-row"><span>Completed at</span><strong>${escapeClientDetails(meetingTimeLabel({ starts_at: meeting.completed_at, timezone: meeting.timezone }))}</strong></div>` : ""}
+                    ${model.canCompleteConsultation && verifiedPayment && !meeting.completed_at && meeting.starts_at && Date.parse(meeting.starts_at) <= Date.now() ? `<button type="button" class="button button-primary" data-consultation-complete data-client-id="${escapeClientDetails(clientId)}">MARK INITIAL CONSULTATION COMPLETED</button>` : ""}
+                    ${canSchedule && meeting.status === "scheduled" && !meeting.completed_at ? `<button type="button" class="button button-secondary" data-consultation-cancel data-client-id="${escapeClientDetails(clientId)}">CANCEL CONSULTATION</button>` : ""}
                 ` : ""}
                 ${canSchedule ? `
                     <form data-consultation-form data-client-id="${escapeClientDetails(clientId)}">
@@ -436,6 +438,23 @@
                     ${requests.length ? `<h4>Document requests</h4><div class="client-workspace-list">${requests.map(request => `<article class="client-workspace-row"><strong>${escapeClientDetails(request.document_name || request.documentName || request.document_type || "Requested document")}</strong><span>${escapeClientDetails(displayStatus(request.status || "requested"))}</span><small>${escapeClientDetails(formatDate(request.created_at || request.createdAt))}</small></article>`).join("")}</div>` : ""}
             </section>
         `;
+    }
+
+    function renderServiceAgreementStatus(model) {
+        const agreement = model.serviceAgreementStatus;
+        const status = agreement?.status || "unavailable";
+        const label = status === "signed" ? "Signed and Accepted"
+            : status === "awaiting_signature" ? "Awaiting Signature"
+                : status === "not_yet_required" ? "Not Yet Required" : "Status unavailable";
+        const statusClass = status === "signed" ? "status-approved"
+            : status === "awaiting_signature" ? "status-reviewing" : "";
+        const details = status === "signed"
+            ? `<div class="detail-row"><span>Accepted version</span><strong>${escapeClientDetails(agreement.accepted_version || agreement.version || "Not recorded")}</strong></div><div class="detail-row"><span>Acceptance date</span><strong>${escapeClientDetails(formatDate(agreement.accepted_at))}</strong></div><div class="detail-row"><span>Acceptance reference</span><strong>${escapeClientDetails(agreement.acceptance_reference || "Not recorded")}</strong></div><a class="button button-secondary" href="../service-agreement.html?acceptance=${encodeURIComponent(agreement.acceptance_id || "")}" target="_blank" rel="noopener">View Signed Agreement</a>`
+            : status === "awaiting_signature"
+                ? `<p>The published version ${escapeClientDetails(agreement.version || "")} is awaiting client acceptance.${agreement.requires_renewed_acceptance ? " Renewed acceptance was explicitly required for this version." : ""}</p>`
+                : status === "not_yet_required" ? `<p>Initial consultation completion and an applicable published agreement are required before client acceptance is due.</p>`
+                    : `<p>${escapeClientDetails(model.serviceAgreementError || "The agreement status could not be loaded.")}</p>`;
+        return `<section class="detail-card full-width client-service-agreement-status"><div class="section-header"><div><h3>Service Agreement</h3><p class="section-subtitle">Universal agreement retained against the permanent Client ID.</p></div><span class="lbc-document-status ${statusClass}">${label}</span></div>${details}</section>`;
     }
 
     function renderJourneyManagement(model) {
@@ -747,6 +766,7 @@
                         <section class="detail-card"><h3>Personal & Contact Information</h3>${detailRows({"Full name": clientName, "Permanent Client ID": clientDisplayId(client), Email: client.email || enquiry.client_email || enquiry.email, Telephone: client.whatsapp || client.phone || enquiry.client_whatsapp || enquiry.whatsapp, Nationality: client.nationality || enquiry.nationality, "Country of residence": client.currentCountry || client.current_country || enquiry.current_country}) || "<p>Client information has not been provided.</p>"}</section>
                         <section class="detail-card"><h3>${model.entryPoint === "clients" ? "Selected Enquiry" : "Submitted Pathway"}</h3>${detailRows({"Enquiry reference": enquiry.reference || enquiry.enquiry_reference || enquiry.id, "Submitted on": submitted, "Services requested": services.map(serviceLabel), Destination: destination, Timeframe: timeframe, "Preferred contact": preferredContact, Purpose: enquiry.purpose || travel.purpose || enquiry.business?.purpose, "Enquiry status": displayStatus(enquiry.status)}) || "<p>Submitted pathway details are unavailable.</p>"}</section>
                         ${model.entryPoint === "clients" ? `<section class="detail-card full-width"><h3>Client Relationship</h3><p>${associatedServices.length ? `Associated services: ${escapeClientDetails(associatedServices.join(", "))}` : "No linked service enquiries are recorded."}</p>${linkedEnquiries.length ? `<div class="client-workspace-list">${linkedEnquiries.map(item => { const itemServices = Array.isArray(item.services) ? item.services : item.services ? [item.services] : item.service ? [item.service] : []; const itemJourney = item.journey || {}; return `<article class="client-workspace-row"><strong>${escapeClientDetails(itemServices.map(serviceLabel).join(", ") || "Service enquiry")}</strong><span>${escapeClientDetails(itemJourney.destination || item.destination || item.travel?.destination || "Destination not recorded")} · ${escapeClientDetails(displayStatus(item.status))}</span><small>${escapeClientDetails(item.reference || item.enquiry_reference || item.id || "Reference unavailable")} · ${escapeClientDetails(formatDate(item.createdAt || item.created_at || item.submitted_at))}</small></article>`; }).join("")}</div>` : ""}${journeySummaries.length ? `<h4>Journey and desk assignments</h4><div class="client-workspace-list">${journeySummaries.map(item => `<article class="client-workspace-row"><strong>${escapeClientDetails(item.title)}</strong><span>${escapeClientDetails(item.stage)} · ${escapeClientDetails(item.desk)}</span></article>`).join("")}</div>` : ""}</section>` : ""}
+                        ${model.entryPoint === "clients" ? renderServiceAgreementStatus(model) : ""}
                         ${details}
                         <section class="detail-card full-width"><h3>Additional Information</h3><p>${escapeClientDetails(textValue(additionalInformation) || "Not provided")}</p></section>
                     </div>

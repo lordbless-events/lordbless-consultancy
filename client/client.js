@@ -2803,6 +2803,7 @@ function renderDashboard() {
     const unreadCount = getClientUnreadMessages().length;
     setText("dashboard-messages-total", unreadCount ? `${unreadCount} unread` : "Up to date");
     setText("dashboard-messages-caption", unreadCount ? "View your new correspondence" : "No unread messages");
+    window.LORDBLESS_CLIENT_SERVICE_AGREEMENT?.renderDashboard?.();
 }
 
 
@@ -3400,6 +3401,8 @@ function renderDocuments() {
                 LORDBLESS_CLIENT_ACCOUNT.documentRequests,
                 LORDBLESS_CLIENT_ACCOUNT.documentRequirements
             );
+
+        window.LORDBLESS_CLIENT_SERVICE_AGREEMENT?.renderDocumentEntry?.(container);
 
         if (clientDocumentRequirementLoadError) {
             container.insertAdjacentHTML(

@@ -72,6 +72,11 @@
                         ${settings.updated_at ? `<small class="lbc-settings-updated">Last saved ${esc(new Date(settings.updated_at).toLocaleString("en-GB"))}</small>` : ""}
                     </form>
 
+                    <section class="lbc-settings-panel" data-service-agreement-management>
+                        <div class="lbc-settings-panel-heading"><div><span>MASTER CLIENT SERVICE AGREEMENT</span><p>V1.0 remains an unpublished draft until an authorised administrator explicitly publishes it.</p></div></div>
+                        <div data-agreement-management-content><p role="status">Loading agreement versions…</p></div>
+                    </section>
+
                     <section class="lbc-settings-panel">
                         <div class="lbc-settings-panel-heading"><div><span>ACCOUNT SECURITY</span><p>Change the password for your signed-in administrator account.</p></div></div>
                         <form data-admin-password-form class="lbc-settings-password-form">
@@ -88,12 +93,118 @@
 
             const settingsForm = container.querySelector("[data-company-settings]");
             if (editable) settingsForm?.addEventListener("submit", event => saveSettings(event, settingsForm));
+            void loadAgreementManagement(container.querySelector("[data-agreement-management-content]"), editable);
             container.querySelector("[data-admin-password-form]")?.addEventListener("submit", savePassword);
             container.querySelector("[data-settings-signout]")?.addEventListener("click", () => {
                 document.querySelector(".logout-button")?.click();
             });
         } catch (error) {
             container.innerHTML = `<section class="section lbc-settings"><p class="section-eyebrow">ADMINISTRATION</p><h2>Settings</h2><p class="lbc-settings-error" role="alert">${esc(error?.message || "Saved settings could not be loaded.")}</p></section>`;
+        }
+    }
+
+    async function loadAgreementManagement(host, editable) {
+        if (!host) return;
+        if (!editable) {
+            host.innerHTML = '<p>Agreement publication controls require Settings management permission.</p>';
+            return;
+        }
+        try {
+            const { data, error } = await lordblessSupabase.rpc("list_master_client_service_agreements");
+            if (error) throw error;
+            const agreements = Array.isArray(data) ? data : [];
+            const drafts = agreements.filter(item => item.publication_status === "draft");
+            const selected = drafts[0] || null;
+            const published = agreements.filter(item => item.publication_status === "published");
+            host.innerHTML = `
+                <p class="lbc-settings-help">Published versions are immutable. Saving changes only an unpublished draft. Publishing immediately presents the agreement to eligible clients after their verified initial payment and completed consultation.</p>
+                ${published.length ? `<div class="lbc-settings-agreement-versions"><strong>Published versions</strong>${published.map(item => `<p>${esc(item.title)} · v${esc(item.version)}${item.is_current ? " · Current" : " · Historical"} · ${esc(item.effective_at ? new Date(item.effective_at).toLocaleDateString("en-GB") : "Effective date unavailable")}</p>`).join("")}</div>` : '<p class="lbc-settings-help">No agreement version is published. Clients cannot yet accept the V1.0 draft.</p>'}
+                ${drafts.map(item => `
+                    <details class="lbc-settings-agreement-draft" ${item.id === selected?.id ? "open" : ""}>
+                        <summary>${esc(item.title)} · v${esc(item.version)} · Draft</summary>
+                        <form data-agreement-draft-form data-template-id="${esc(item.id)}">
+                            <label>Agreement title<input name="title" maxlength="180" required value="${esc(item.title)}"></label>
+                            <label>Complete agreement content<textarea name="content" rows="18" minlength="1000" required>${esc(item.content)}</textarea></label>
+                            <label>Approved Privacy Policy URL<input name="privacy_policy_url" type="text" pattern="(https://[^\\s]+|/[^\\s]+)" placeholder="https://… or /privacy.html" value="${esc(item.privacy_policy_url || "")}"><small>Publication is blocked until an accessible approved policy URL is saved.</small></label>
+                            <label>Effective date and time<input name="effective_at" type="datetime-local" value="${esc(item.effective_at ? new Date(item.effective_at).toISOString().slice(0,16) : "")}"></label>
+                            <label class="lbc-settings-checkbox"><input type="checkbox" name="requires_renewed_acceptance" value="true"> Require renewed acceptance from clients with a previous version</label>
+                            <p data-agreement-message role="status" aria-live="polite"></p>
+                            <div class="lbc-settings-agreement-actions"><button class="button button-secondary" type="submit" name="agreement_action" value="save">Save draft</button><button class="button button-primary" type="submit" name="agreement_action" value="publish">Publish this version</button></div>
+                        </form>
+                    </details>`).join("")}
+                ${!drafts.length ? '<p>There are no editable drafts.</p>' : ""}
+                <details class="lbc-settings-agreement-new"><summary>Create a new agreement version</summary>
+                    <form data-agreement-create-form>
+                        <label>Version<input name="version" required pattern="[0-9]+\\.[0-9]+" placeholder="1.1"></label>
+                        <label>Agreement title<input name="title" maxlength="180" required value="Master Client Service Agreement"></label>
+                        <label>Complete agreement content<textarea name="content" rows="18" minlength="1000" required>${esc(selected?.content || "")}</textarea></label>
+                        <p data-agreement-create-message role="status" aria-live="polite"></p>
+                        <button class="button button-secondary" type="submit">Create draft version</button>
+                    </form>
+                </details>
+            `;
+            host.querySelectorAll("[data-agreement-draft-form]").forEach(form => form.addEventListener("submit", handleAgreementDraftSubmit));
+            host.querySelector("[data-agreement-create-form]")?.addEventListener("submit", handleAgreementCreateSubmit);
+        } catch (error) {
+            host.innerHTML = `<p class="lbc-settings-help" role="status">Agreement controls are available after the unapplied agreement migration is installed. ${esc(error?.message || "")}</p>`;
+        }
+    }
+
+    async function handleAgreementDraftSubmit(event) {
+        event.preventDefault();
+        if (!canManage()) return;
+        const form = event.currentTarget;
+        const fields = new FormData(form);
+        const action = event.submitter?.value || "save";
+        const message = form.querySelector("[data-agreement-message]");
+        const button = event.submitter || form.querySelector(`[name="agreement_action"][value="${action}"]`);
+        if (!button) return;
+        if (action === "publish" && !window.confirm("Publish this agreement for eligible registered clients? This is a legally binding publication action.")) return;
+        button.disabled = true;
+        message.textContent = action === "publish" ? "Publishing agreement version…" : "Saving agreement draft…";
+        try {
+            const effectiveValue = String(fields.get("effective_at") || "");
+            const draftPayload = {
+                p_template_id: form.dataset.templateId, p_title: String(fields.get("title") || "").trim(),
+                p_content: String(fields.get("content") || ""), p_privacy_policy_url: String(fields.get("privacy_policy_url") || "").trim() || null,
+                p_effective_at: effectiveValue ? new Date(effectiveValue).toISOString() : null
+            };
+            let result = await lordblessSupabase.rpc("save_master_client_service_agreement_draft", draftPayload);
+            if (!result.error && action === "publish") {
+                result = await lordblessSupabase.rpc("publish_master_client_service_agreement", {
+                    p_template_id: form.dataset.templateId,
+                    p_requires_renewed_acceptance: fields.get("requires_renewed_acceptance") === "true"
+                });
+            }
+            const { data, error } = result;
+            if (error) throw error;
+            message.textContent = action === "publish" ? `Version ${data?.version || ""} published.` : "Draft saved.";
+            await loadAgreementManagement(form.closest("[data-service-agreement-management]")?.querySelector("[data-agreement-management-content]"), true);
+        } catch (error) {
+            message.textContent = error?.message || "Agreement update failed.";
+            button.disabled = false;
+        }
+    }
+
+    async function handleAgreementCreateSubmit(event) {
+        event.preventDefault();
+        if (!canManage()) return;
+        const form = event.currentTarget;
+        const fields = new FormData(form);
+        const message = form.querySelector("[data-agreement-create-message]");
+        const button = form.querySelector('[type="submit"]');
+        button.disabled = true;
+        message.textContent = "Creating draft version…";
+        try {
+            const { error } = await lordblessSupabase.rpc("create_master_client_service_agreement_draft", {
+                p_version: String(fields.get("version") || "").trim(), p_title: String(fields.get("title") || "").trim(),
+                p_content: String(fields.get("content") || "")
+            });
+            if (error) throw error;
+            await loadAgreementManagement(form.closest("[data-service-agreement-management]")?.querySelector("[data-agreement-management-content]"), true);
+        } catch (error) {
+            message.textContent = error?.message || "Draft version could not be created.";
+            button.disabled = false;
         }
     }
 

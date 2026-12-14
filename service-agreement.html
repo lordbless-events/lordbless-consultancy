@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="View and print a signed LORDBLESS CONSULTANCY Master Client Service Agreement.">
+  <title>Signed Client Service Agreement | LORDBLESS CONSULTANCY</title>
+  <link rel="stylesheet" href="css/service-agreement.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Open+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <main class="agreement-viewer">
+    <div class="agreement-actions"><button type="button" id="agreement-back">Back</button><button type="button" id="agreement-print">Print / Save as PDF</button></div>
+    <p id="agreement-status" role="status">Loading signed agreement…</p>
+    <article id="agreement-document" class="agreement-document" hidden></article>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/serviceAgreementViewer.js"></script>
+</body>
+</html>
