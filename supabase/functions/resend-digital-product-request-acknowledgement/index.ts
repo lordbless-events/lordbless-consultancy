@@ -1,0 +1,25 @@
+﻿import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { renderDigitalEmail } from "../_shared/digitalEmail.ts";
+const url=Deno.env.get("SUPABASE_URL"),anon=Deno.env.get("SUPABASE_ANON_KEY"),serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+const resend=Deno.env.get("RESEND_API_KEY"),from=Deno.env.get("LORDBLESS_EMAIL_FROM");
+const senderAddress=from?.match(/<([^>]+)>/)?.[1]||from?.trim()||"";
+const origins=new Set(["https://lordblessconsultancy.com","http://127.0.0.1:5500","http://localhost:5500",...(Deno.env.get("PORTAL_ALLOWED_ORIGINS")||"").split(",").map(x=>x.trim()).filter(Boolean)]);
+const esc=(v:unknown)=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]!));
+function reply(status:number,body:unknown,origin?:string){const headers=new Headers({"Content-Type":"application/json","Vary":"Origin"});if(origin&&origins.has(origin)){headers.set("Access-Control-Allow-Origin",origin);headers.set("Access-Control-Allow-Headers","authorization, x-client-info, apikey, content-type");headers.set("Access-Control-Allow-Methods","POST, OPTIONS");}return new Response(status===204?null:JSON.stringify(body),{status,headers});}
+Deno.serve(async req=>{
+ const origin=req.headers.get("origin")||undefined;if(req.method==="OPTIONS")return reply(204,{},origin);if(origin&&!origins.has(origin))return reply(403,{error:"Origin is not allowed."});if(req.method!=="POST")return reply(405,{error:"Method not allowed."},origin);
+ const missing=[!url&&"SUPABASE_URL",!anon&&"SUPABASE_ANON_KEY",!serviceKey&&"SUPABASE_SERVICE_ROLE_KEY",!resend&&"RESEND_API_KEY",!from&&"LORDBLESS_EMAIL_FROM",from&&senderAddress.toLowerCase()!=="notifications@lordblessconsultancy.com"&&"LORDBLESS_EMAIL_FROM must use notifications@lordblessconsultancy.com"].filter(Boolean);if(missing.length)return reply(503,{error:"Request acknowledgement email is not configured.",missing},origin);
+ const authorization=req.headers.get("authorization")||"";if(!authorization.startsWith("Bearer "))return reply(401,{error:"An authorised administrator session is required."},origin);
+ let row:any=null;let attempt=0;
+ try{
+  const body=await req.json();const id=String(body?.request_id||"");if(!/^[0-9a-f-]{36}$/i.test(id))return reply(400,{error:"A valid customer request is required."},origin);
+  const user=createClient(url!,anon!,{auth:{autoRefreshToken:false,persistSession:false},global:{headers:{Authorization:authorization}}});const {data:authData,error:authError}=await user.auth.getUser(authorization.slice(7));if(authError||!authData.user)return reply(401,{error:"Administrator session is invalid."},origin);
+  const {data,error}=await user.rpc("begin_digital_product_request_ack_resend",{p_request_id:id});if(error)throw error;row=data;attempt=Number(row.attempt);
+  const service=createClient(url!,serviceKey!,{auth:{autoRefreshToken:false,persistSession:false}});
+  const email=renderDigitalEmail({preheader:`We have received request ${row.request_reference}.`,heading:"We have received your request",name:row.customer_name,bodyHtml:`<p>Thank you for contacting LORDBLESS CONSULTANCY about <strong>${esc(row.product_name)}</strong>.</p><p>Request reference: <strong>${esc(row.request_reference)}</strong></p><p>Your request has been received. Our team will review your requirements and prepare a quotation. You can contact us at <a href="mailto:info@lordblessconsultancy.com">info@lordblessconsultancy.com</a>.</p>`,textBody:`Your request ${row.request_reference} for ${row.product_name} has been received. Our team will review your requirements and prepare a quotation. Support: info@lordblessconsultancy.com.`});
+  const sent=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:`Bearer ${resend}`,"Content-Type":"application/json","Idempotency-Key":`digital-request-${id}-ack-v${attempt}`},body:JSON.stringify({from,to:[row.customer_email],subject:"We have received your request | LORDBLESS CONSULTANCY",html:email.html,text:email.text})});
+  const response=sent.ok?await sent.json().catch(()=>({})):{};const status=sent.ok?"provider_accepted":"failed";const {error:completeError}=await service.rpc("complete_digital_product_request_ack_email",{p_request_id:id,p_status:status,p_provider_id:response?.id||null,p_attempt:attempt});if(completeError)throw completeError;
+  if(!sent.ok)return reply(502,{error:"The acknowledgement email was not accepted by the provider. The request remains recorded."},origin);
+  return reply(200,{sent:true,provider_accepted:true},origin);
+ }catch(error){if(row&&attempt&&serviceKey){try{const service=createClient(url!,serviceKey!,{auth:{autoRefreshToken:false,persistSession:false}});await service.rpc("complete_digital_product_request_ack_email",{p_request_id:row.id,p_status:"failed",p_provider_id:null,p_attempt:attempt});}catch{}}console.error("Digital request acknowledgement resend failed",(error as Error)?.message||"processing_error");return reply(400,{error:(error as Error)?.message||"The acknowledgement could not be resent."},origin);}
+});
