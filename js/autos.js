@@ -1,6 +1,9 @@
 document.addEventListener("DOMContentLoaded", () => {
+    initializeAutosSectionNavigation();
     if (document.getElementById("autos-vehicle-grid")) initializeAutosCatalogue();
     else initializeAutosShowcases();
+
+    initializeAutosLandingControls();
 
     const form = document.getElementById("autos-enquiry-form");
     const status = document.getElementById("autos-enquiry-status");
@@ -25,13 +28,23 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         const formData = new FormData(form);
+        const requestCategory = String(formData.get("request_category") || "vehicle");
         const vehicleRequest = String(formData.get("vehicle_request") || "").trim();
         const preferredYear = String(formData.get("preferred_year") || "").trim();
         const budget = String(formData.get("budget") || "").trim();
         const requirements = String(formData.get("requirements") || "").trim();
         const destination = String(formData.get("destination") || "").trim();
+        const requestLabels = {
+            vehicle: "Vehicle enquiry",
+            sourcing: "Vehicle sourcing",
+            inspection: "Vehicle inspection",
+            shipping: "Shipping and logistics",
+            documentation: "Documentation and clearance"
+        };
+        const requestLabel = requestLabels[requestCategory] || "Vehicle enquiry";
         const details = [
-            `Requested vehicle: ${vehicleRequest}`,
+            `Enquiry type: ${requestLabel}`,
+            vehicleRequest ? `Vehicle or item: ${vehicleRequest}` : "",
             preferredYear ? `Preferred year: ${preferredYear}` : "",
             `Destination in Ghana: ${destination}`,
             budget ? `Budget: ${budget}` : "",
@@ -82,7 +95,7 @@ document.addEventListener("DOMContentLoaded", () => {
             business: {
                 businessType: "LORDBLESS AUTOS",
                 services: ["product-sourcing"],
-                productCategory: vehicleRequest,
+                productCategory: vehicleRequest || requestLabel,
                 estimatedQuantity: "",
                 source: "China → Ghana"
             },
@@ -148,6 +161,112 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     });
 });
+
+function initializeAutosLandingControls() {
+    updateAutosActiveFilterCount();
+    document.getElementById("autos-request-category")?.addEventListener("change", () => {
+        updateAutosEnquiryRequirements();
+        const requirements = document.getElementById("autos-requirements");
+        if (requirements) requirements.value = requirements.value.split("\n").filter(line => !line.startsWith("Service requested:")).join("\n").trim();
+    });
+    updateAutosEnquiryRequirements();
+
+    document.addEventListener("click", event => {
+        const availability = event.target.closest("[data-autos-availability]");
+        if (availability) {
+            const select = document.getElementById("autos-filter-availability");
+            if (select) {
+                select.value = availability.dataset.autosAvailability;
+                select.dispatchEvent(new Event("change", { bubbles: true }));
+                document.getElementById("autos-catalogue")?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }
+            return;
+        }
+        const request = event.target.closest("[data-autos-enquiry-type]");
+        if (!request) return;
+        prepareAutosServiceEnquiry(request.dataset.autosService || "", request.dataset.autosEnquiryType);
+    });
+}
+
+function initializeAutosSectionNavigation() {
+    const navigation = document.getElementById("autos-navigation");
+    if (!navigation) return;
+    const sectionLinks = [...navigation.querySelectorAll('a[href^="#"]')];
+    const sections = [
+        { link: sectionLinks.find(link => link.getAttribute("href") === "#autos-hero"), section: document.getElementById("autos-hero") },
+        { link: sectionLinks.find(link => link.getAttribute("href") === "#autos-catalogue"), section: document.getElementById("autos-featured-section") || document.getElementById("autos-catalogue") },
+        { link: sectionLinks.find(link => link.getAttribute("href") === "#autos-services"), section: document.getElementById("autos-services") },
+        { link: sectionLinks.find(link => link.getAttribute("href") === "#autos-enquiry"), section: document.getElementById("autos-enquiry") }
+    ].filter(item => item.link && item.section);
+    if (!sections.length) return;
+
+    const updateActiveLink = () => {
+        const headerOffset = (document.querySelector(".autos-site-header")?.getBoundingClientRect().height || 74) + 18;
+        let current = sections[0];
+        for (const item of sections) {
+            if (item.section.getBoundingClientRect().top <= headerOffset) current = item;
+            else break;
+        }
+        sectionLinks.forEach(link => {
+            const active = link === current.link;
+            link.classList.toggle("is-active", active);
+            if (active) link.setAttribute("aria-current", "location");
+            else link.removeAttribute("aria-current");
+        });
+    };
+
+    window.addEventListener("scroll", updateActiveLink, { passive: true });
+    window.addEventListener("resize", updateActiveLink);
+    window.addEventListener("hashchange", updateActiveLink);
+    updateActiveLink();
+}
+
+function updateAutosEnquiryRequirements() {
+    const category = document.getElementById("autos-request-category")?.value || "vehicle";
+    const vehicle = document.getElementById("autos-vehicle");
+    const requiredMark = document.getElementById("autos-vehicle-required");
+    const optionalMark = document.getElementById("autos-vehicle-optional");
+    const labelCopy = document.getElementById("autos-vehicle-label-copy");
+    const isVehicle = category === "vehicle";
+    if (vehicle) vehicle.required = isVehicle;
+    if (requiredMark) requiredMark.hidden = !isVehicle;
+    if (optionalMark) optionalMark.hidden = isVehicle;
+    if (labelCopy) labelCopy.textContent = ({
+        vehicle: "Vehicle, make/model or LORDBLESS reference",
+        sourcing: "Preferred make/model, if known",
+        inspection: "Vehicle to inspect, if known",
+        shipping: "Vehicle or shipment details, if available",
+        documentation: "Vehicle or shipment details, if available"
+    })[category] || "Vehicle details, if available";
+    if (vehicle) vehicle.placeholder = isVehicle
+        ? "Enter a vehicle, make, model or reference"
+        : "Optional: add a vehicle, shipment or reference detail";
+}
+
+function updateAutosActiveFilterCount() {
+    const countElement = document.querySelector(".autos-filter-count");
+    if (!countElement) return;
+    const active = ["autos-filter-make", "autos-filter-year", "autos-filter-body", "autos-filter-fuel", "autos-filter-availability"]
+        .filter(id => Boolean(document.getElementById(id)?.value)).length;
+    countElement.textContent = String(active);
+    countElement.setAttribute("aria-label", `${active} active ${active === 1 ? "filter" : "filters"}`);
+}
+
+function prepareAutosServiceEnquiry(service, category = "vehicle") {
+    const categorySelect = document.getElementById("autos-request-category");
+    if (categorySelect && ["vehicle", "sourcing", "inspection", "shipping", "documentation"].includes(category)) {
+        categorySelect.value = category;
+        updateAutosEnquiryRequirements();
+    }
+    const requirements = document.getElementById("autos-requirements");
+    if (requirements) {
+        const previous = requirements.value.split("\n").filter(line => !line.startsWith("Service requested:")).join("\n").trim();
+        requirements.value = [previous, service ? `Service requested: ${service}` : ""].filter(Boolean).join("\n");
+    }
+    const section = document.getElementById("autos-enquiry");
+    section?.scrollIntoView({ behavior: "smooth", block: "start" });
+    categorySelect?.focus({ preventScroll: true });
+}
 
 const AUTOS_PHOTO_BUCKET = "lordbless-autos-catalogue";
 let autosPublishedVehicles = [];
@@ -218,11 +337,11 @@ function initializeAutosCatalogueEvents() {
     const detail = document.getElementById("autos-vehicle-detail");
     filterForm?.addEventListener("submit", event => event.preventDefault());
     [search, ...Array.from(filterForm?.querySelectorAll("select") || [])].forEach(control => {
-        const update = () => { autosCurrentPage = 1; renderAutosCatalogue(); };
+        const update = () => { autosCurrentPage = 1; updateAutosActiveFilterCount(); renderAutosCatalogue(); };
         control?.addEventListener("input", update);
         control?.addEventListener("change", update);
     });
-    filterForm?.addEventListener("reset", () => window.setTimeout(() => { autosCurrentPage = 1; renderAutosCatalogue(); }, 0));
+    filterForm?.addEventListener("reset", () => window.setTimeout(() => { autosCurrentPage = 1; updateAutosActiveFilterCount(); renderAutosCatalogue(); }, 0));
     grid?.addEventListener("click", async event => {
         const button = event.target.closest("[data-autos-action]");
         if (!button) return;
@@ -242,6 +361,7 @@ function initializeAutosCatalogueEvents() {
         if (close) {
             detail.hidden = true;
             detail.innerHTML = "";
+            document.getElementById("autos-vehicle-grid")?.scrollIntoView({ behavior: "smooth", block: "start" });
         }
         const quote = event.target.closest("[data-autos-detail-quote]");
         if (quote) {
@@ -294,7 +414,7 @@ function renderAutosCatalogue() {
     const pages = Math.max(1, Math.ceil(vehicles.length / AUTOS_PAGE_SIZE));
     autosCurrentPage = Math.min(autosCurrentPage, pages);
     const visibleVehicles = vehicles.slice((autosCurrentPage - 1) * AUTOS_PAGE_SIZE, autosCurrentPage * AUTOS_PAGE_SIZE);
-    status.textContent = `${vehicles.length} ${vehicles.length === 1 ? "vehicle" : "vehicles"} found · Page ${autosCurrentPage} of ${pages}. No public prices are displayed.`;
+    status.textContent = `${vehicles.length} ${vehicles.length === 1 ? "vehicle" : "vehicles"} · Page ${autosCurrentPage} of ${pages}.`;
     grid.innerHTML = visibleVehicles.length ? visibleVehicles.map(vehicle => {
         const cover = (vehicle.photos || []).find(photo => photo.is_cover) || (vehicle.photos || [])[0];
         return `<article class="autos-vehicle-card">
@@ -303,7 +423,7 @@ function renderAutosCatalogue() {
                 <p class="autos-vehicle-reference">${escapeAutosHTML(vehicle.reference)}</p><span class="autos-availability-badge ${escapeAutosHTML(vehicle.availability_status || "unclassified")}">${escapeAutosHTML(getAutosAvailabilityLabel(vehicle.availability_status))}</span>
                 <h3>${escapeAutosHTML([vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(" "))}</h3>
                 <p class="autos-vehicle-facts">${[vehicle.body_type, vehicle.fuel_type, vehicle.mileage_km ? `${Number(vehicle.mileage_km).toLocaleString()} km` : ""].filter(Boolean).map(escapeAutosHTML).join(" · ")}</p>
-                <div class="autos-vehicle-actions"><button type="button" class="autos-detail-button" data-autos-action="details" data-vehicle-id="${escapeAutosHTML(vehicle.id)}">View details</button><button type="button" class="autos-quote-button" data-autos-action="quote" data-vehicle-id="${escapeAutosHTML(vehicle.id)}">${vehicle.availability_status === "reserved" ? "Ask about availability" : vehicle.availability_status === "sold" ? "Request a similar vehicle" : "Enquire now"}</button></div>
+                <div class="autos-vehicle-actions"><button type="button" class="autos-detail-button" data-autos-action="details" data-vehicle-id="${escapeAutosHTML(vehicle.id)}">View Details</button><button type="button" class="autos-quote-button" data-autos-action="quote" data-vehicle-id="${escapeAutosHTML(vehicle.id)}">${vehicle.availability_status === "reserved" ? "Ask About Availability" : vehicle.availability_status === "sold" ? "Request a Similar Vehicle" : "Request a Quote"}</button></div>
             </div>
         </article>`;
     }).join("") : `<p class="autos-catalogue-empty">No published vehicles match these filters.</p>`;
@@ -338,12 +458,13 @@ async function showAutosVehicleDetail(vehicle) {
         ["Condition", vehicle.condition], ["Body type", vehicle.body_type], ["Fuel type", vehicle.fuel_type],
         ["Transmission", vehicle.transmission], ["Drivetrain", vehicle.drivetrain], ["Engine", vehicle.engine]
     ].filter(([, value]) => value !== null && value !== undefined && String(value).trim());
-    detail.innerHTML = `<div class="autos-detail-header"><div><p class="autos-vehicle-reference">${escapeAutosHTML(vehicle.reference)}</p><h2>${escapeAutosHTML([vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(" "))}</h2></div><button type="button" class="autos-detail-close" data-autos-close-detail aria-label="Close vehicle details">×</button></div>
-        ${renderAutosGallery()}
+    const quoteLabel = vehicle.availability_status === "sold" ? "Request a Similar Vehicle" : vehicle.availability_status === "reserved" ? "Ask About Availability" : "Request a Quote";
+    detail.innerHTML = `<div class="autos-detail-layout"><div class="autos-detail-media">${renderAutosGallery()}</div><div class="autos-detail-info">
+        <div class="autos-detail-header"><div><h2>${escapeAutosHTML([vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(" "))}</h2><p class="autos-vehicle-reference">${escapeAutosHTML(vehicle.reference)}</p><span class="autos-availability-badge ${escapeAutosHTML(vehicle.availability_status || "unclassified")}">${escapeAutosHTML(getAutosAvailabilityLabel(vehicle.availability_status))}</span></div><button type="button" class="autos-detail-close" data-autos-close-detail>Back to Vehicles</button></div>
         <dl class="autos-detail-facts">${facts.map(([label, value]) => `<div><dt>${escapeAutosHTML(label)}</dt><dd>${escapeAutosHTML(value)}</dd></div>`).join("")}</dl>
         ${vehicle.description ? `<p class="autos-detail-description">${escapeAutosHTML(vehicle.description)}</p>` : ""}
-        <p class="autos-detail-caution">${escapeAutosHTML(getAutosAvailabilityLabel(vehicle.availability_status))}. Specifications and transaction costs are confirmed for each enquiry.</p>
-        <button type="button" class="button button-primary" data-autos-detail-quote data-vehicle-id="${escapeAutosHTML(vehicle.id)}">${vehicle.availability_status === "sold" ? "Request a similar vehicle" : vehicle.availability_status === "reserved" ? "Ask about availability" : "Get a Personalised Quotation"}</button>`;
+        <p class="autos-detail-caution">Specifications and transaction costs are confirmed for each enquiry.</p>
+        <button type="button" class="button button-primary autos-detail-quote" data-autos-detail-quote data-vehicle-id="${escapeAutosHTML(vehicle.id)}">${quoteLabel}</button></div></div>`;
     detail.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
@@ -405,7 +526,7 @@ async function renderAutosShowcases(source) {
         root.classList.add("is-autos-showcase");
         root.dataset.slideIndex = "0";
         renderAutosShowcaseSlide(root, 0);
-        root.addEventListener("click", e => { if (e.target.closest("[data-showcase-prev]")) renderAutosShowcaseSlide(root, Number(root.dataset.slideIndex) - 1); if (e.target.closest("[data-showcase-next]")) renderAutosShowcaseSlide(root, Number(root.dataset.slideIndex) + 1); const enq = e.target.closest("[data-showcase-enquire]"); if (enq) { const vehicle = autosShowcaseVehicles[Number(enq.dataset.showcaseEnquire)]; if (vehicle) { if (document.getElementById("autos-vehicle")) selectAutosVehicleForEnquiry(vehicle); else window.location.href = `autos.html?vehicle=${encodeURIComponent(vehicle.reference)}#autos-enquiry`; } } });
+        root.addEventListener("click", e => { if (e.target.closest("[data-showcase-prev]")) renderAutosShowcaseSlide(root, Number(root.dataset.slideIndex) - 1); if (e.target.closest("[data-showcase-next]")) renderAutosShowcaseSlide(root, Number(root.dataset.slideIndex) + 1); const details = e.target.closest("[data-showcase-details]"); if (details) { const vehicle = autosShowcaseVehicles[Number(details.dataset.showcaseDetails)]; if (vehicle) showAutosVehicleDetail(vehicle); } const enq = e.target.closest("[data-showcase-enquire]"); if (enq) { const vehicle = autosShowcaseVehicles[Number(enq.dataset.showcaseEnquire)]; if (vehicle) { if (document.getElementById("autos-vehicle")) selectAutosVehicleForEnquiry(vehicle); else window.location.href = `autos.html?vehicle=${encodeURIComponent(vehicle.reference)}#autos-enquiry`; } } });
         root.addEventListener("mouseenter", () => clearInterval(autosShowcaseTimer));
         root.addEventListener("mouseleave", startAutosShowcaseRotation);
         root.addEventListener("focusin", () => clearInterval(autosShowcaseTimer));
@@ -419,21 +540,46 @@ async function renderAutosShowcases(source) {
 function renderAutosShowcaseSlide(root, index) {
     const total = autosShowcaseVehicles.length; if (!total) return;
     const current = (index + total) % total; root.dataset.slideIndex = String(current);
-    const v = autosShowcaseVehicles[current]; const label = getAutosAvailabilityLabel(v.availability_status);
-    const description = v.description ? `<p>${escapeAutosHTML(v.description)}</p>` : "";
-    root.innerHTML = `<div class="autos-showcase-slide"><div class="autos-showcase-photo">${v._cover?.signed_url ? `<img src="${escapeAutosHTML(v._cover.signed_url)}" alt="${escapeAutosHTML(`${v.year || ""} ${v.make} ${v.model}`)}" loading="lazy">` : `<span>Vehicle image available on enquiry</span>`}</div><div class="autos-showcase-copy"><span class="autos-showcase-label">${escapeAutosHTML(v.availability_status === "available_ghana" ? "Available in Ghana" : v.is_featured ? "Featured from China" : label)}</span><h3>${escapeAutosHTML([v.year,v.make,v.model].filter(Boolean).join(" "))}</h3>${description}<button type="button" data-showcase-enquire="${current}">Enquire now</button></div></div><div class="autos-showcase-controls"><button type="button" data-showcase-prev aria-label="Previous vehicle">‹</button><span>${autosShowcaseVehicles.map((_, i) => `<button type="button" data-showcase-dot="${i}" aria-label="Show vehicle ${i+1}" aria-current="${i === current}"></button>`).join("")}</span><button type="button" data-showcase-next aria-label="Next vehicle">›</button></div>`;
+    const capacity = getAutosShowcaseCapacity();
+    const visibleCount = Math.min(capacity, total);
+    const cards = Array.from({ length: visibleCount }, (_, offset) => {
+        const vehicleIndex = (current + offset) % total;
+        const v = autosShowcaseVehicles[vehicleIndex];
+        const label = getAutosAvailabilityLabel(v.availability_status);
+        const status = v.availability_status === "available_ghana" ? "Available in Ghana" : v.availability_status === "available_sourcing" ? "Available for sourcing" : label;
+        return `<article class="autos-showcase-card"><div class="autos-showcase-photo">${v._cover?.signed_url ? `<img src="${escapeAutosHTML(v._cover.signed_url)}" alt="${escapeAutosHTML(`${v.year || ""} ${v.make} ${v.model}`)}" loading="lazy">` : `<span>Vehicle image available on enquiry</span>`}<span class="autos-showcase-label">${escapeAutosHTML(status)}</span></div><div class="autos-showcase-copy"><h3>${escapeAutosHTML([v.year,v.make,v.model].filter(Boolean).join(" "))}</h3><div class="autos-showcase-actions"><button type="button" data-showcase-details="${vehicleIndex}">View Details</button><button type="button" data-showcase-enquire="${vehicleIndex}">Request a Quote</button></div></div></article>`;
+    }).join("");
+    const controls = total > capacity ? `<div class="autos-showcase-controls"><button type="button" data-showcase-prev aria-label="Previous vehicles">‹</button><span>${autosShowcaseVehicles.map((_, i) => `<button type="button" data-showcase-dot="${i}" aria-label="Show featured vehicles starting with item ${i+1}" aria-current="${i === current}"></button>`).join("")}</span><button type="button" data-showcase-next aria-label="Next vehicles">›</button></div>` : "";
+    root.innerHTML = `<div class="autos-showcase-slide autos-showcase-count-${visibleCount}">${cards}</div>${controls}`;
     root.querySelectorAll("[data-showcase-dot]").forEach(dot => dot.addEventListener("click", () => renderAutosShowcaseSlide(root, Number(dot.dataset.showcaseDot))));
 }
 function startAutosShowcaseRotation() {
     clearInterval(autosShowcaseTimer);
-    if (document.hidden || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || autosShowcaseVehicles.length < 2) return;
+    if (document.hidden || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || autosShowcaseVehicles.length <= getAutosShowcaseCapacity()) return;
     autosShowcaseTimer = window.setInterval(() => document.querySelectorAll("[data-autos-showcase]").forEach(root => renderAutosShowcaseSlide(root, Number(root.dataset.slideIndex) + 1)), 5000);
 }
 document.addEventListener("visibilitychange", startAutosShowcaseRotation);
+let autosShowcaseResizeTimer = null;
+window.addEventListener("resize", () => {
+    clearTimeout(autosShowcaseResizeTimer);
+    autosShowcaseResizeTimer = window.setTimeout(() => {
+        document.querySelectorAll("[data-autos-showcase]").forEach(root => renderAutosShowcaseSlide(root, Number(root.dataset.slideIndex) || 0));
+        startAutosShowcaseRotation();
+    }, 140);
+});
+
+function getAutosShowcaseCapacity() {
+    if (window.matchMedia("(max-width: 850px)").matches) return 2;
+    if (window.matchMedia("(max-width: 1150px)").matches) return 3;
+    return 4;
+}
 
 function selectAutosVehicleForEnquiry(vehicle) {
     const input = document.getElementById("autos-vehicle");
     const label = [vehicle.reference, [vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(" ")].filter(Boolean).join(" — ");
+    const category = document.getElementById("autos-request-category");
+    if (category) category.value = "vehicle";
+    updateAutosEnquiryRequirements();
     if (input) input.value = label;
     const section = document.getElementById("autos-enquiry");
     section?.scrollIntoView({ behavior: "smooth", block: "start" });

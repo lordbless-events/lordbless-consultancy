@@ -3,89 +3,105 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Tell LORDBLESS AUTOS what vehicle you are looking for. We can check a specific vehicle and prepare a quotation after details and costs are confirmed.">
-    <title>LORDBLESS AUTOS | Cars from China</title>
+    <meta name="description" content="Explore LORDBLESS AUTOS vehicle opportunities in Ghana, vehicle sourcing from China, and coordinated shipping support.">
+    <meta name="theme-color" content="#004D3C">
+    <title>LORDBLESS AUTOS | Quality vehicles. Trusted sourcing.</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Open+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="css/autos.css">
 </head>
 <body class="autos-page">
-    <header class="site-header">
-        <div class="container header-container">
-            <a href="index.html" class="brand" aria-label="LORDBLESS CONSULTANCY home">
-                <img src="images/service-images/lordbless-header-logo.png" alt="LORDBLESS CONSULTANCY" class="brand-logo">
+    <div class="autos-contact-bar">
+        <div class="container autos-contact-inner">
+            <span>Vehicle enquiries · Ghana availability · China sourcing</span>
+            <a href="https://wa.me/4915754780010" target="_blank" rel="noopener noreferrer" aria-label="Contact LORDBLESS on WhatsApp">Contact our team on WhatsApp <span aria-hidden="true">↗</span></a>
+        </div>
+    </div>
+    <header class="site-header autos-site-header">
+        <div class="container header-container autos-header-container">
+            <a href="autos.html" class="brand" aria-label="LORDBLESS AUTOS home">
+                <img src="images/autos/lordbless-autos-logo-optimized.png" alt="LORDBLESS AUTOS, a division of LORDBLESS CONSULTANCY" class="autos-brand-logo">
             </a>
-            <nav class="main-navigation" aria-label="Main Navigation">
-                <a href="index.html#services">Services</a>
-                <a href="index.html#about">About</a>
-                <a href="autos.html" aria-current="page">Cars from China</a>
-                <a href="index.html#contact">Contact</a>
-                <a href="portal-login.html">Portal Login</a>
-                <a href="#autos-enquiry" class="nav-cta">Request a Quotation</a>
+
+            <nav id="autos-navigation" class="main-navigation autos-navigation" aria-label="LORDBLESS AUTOS navigation">
+                <a href="#autos-hero" class="is-active" aria-current="page">Home</a>
+                <a href="#autos-catalogue">Vehicles</a>
+                <a href="#autos-services">Our Services</a>
+                <a href="#autos-enquiry">Contact</a>
+                <a class="autos-main-link" href="index.html">Main Website</a>
+                <a class="header-portal-button" href="autos-portal.html">Customer Portal</a>
             </nav>
-            <button class="mobile-menu-button" type="button" aria-label="Open navigation menu" aria-expanded="false">
-                <span></span><span></span><span></span>
-            </button>
+            <button class="mobile-menu-button autos-menu-button" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="autos-navigation"><span></span><span></span><span></span></button>
         </div>
     </header>
 
-    <main>
-        <section class="autos-hero">
+    <main id="top">
+        <section class="autos-hero" id="autos-hero" aria-labelledby="autos-hero-title">
             <div class="container autos-hero-grid">
                 <div class="autos-hero-copy">
-                    <p class="autos-eyebrow">A division of LORDBLESS CONSULTANCY</p>
-                    <h1>Your Next Vehicle<br><span>Starts Here.</span></h1>
-                    <p class="autos-intro">Explore vehicle sourcing from China and vehicle opportunities in Ghana. Our team helps you review options and confirms specifications, availability and relevant costs before preparing a personalised quotation.</p>
+                    <p class="autos-eyebrow">LORDBLESS AUTOS</p>
+                    <h1 id="autos-hero-title">Quality vehicles.<br><span>Trusted sourcing.</span></h1>
+                    <p class="autos-intro">Explore vehicles available in Ghana or source your next vehicle directly from China with professional support.</p>
                     <div class="autos-actions">
-                        <a class="button button-primary" href="#autos-enquiry">Find the Right Vehicle</a>
-                        <a class="autos-text-link" href="https://wa.me/4915754780010?text=Hello%20LORDBLESS%20AUTOS%2C%20I%27m%20looking%20for%20a%20vehicle%20from%20China." target="_blank" rel="noopener noreferrer">Message us on WhatsApp</a>
+                        <a class="button button-primary autos-button" href="#autos-catalogue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13v-2l2-1 2-5h10l3 5 2 1v2m-18 0v5h3m-3-5h18v5h-3m-12 0h9m-9 0v-3h9v3M7 10h10M7 15h.01M17 15h.01"/></svg>Browse Vehicles <span aria-hidden="true">&#8594;</span></a>
+                        <a class="button button-secondary autos-button" href="#autos-enquiry" data-autos-enquiry-type="vehicle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h12l4 4v14H4zM16 3v5h4M8 12h8M8 16h8"/></svg>Request a Quote</a>
                     </div>
-                    <p class="autos-note">Vehicle details and availability are confirmed individually before a quotation.</p>
+                    </div>
+                <div class="autos-hero-photo">
+                    <img src="images/autos/lordbless-autos-hero.jpg" alt="Illustrative vehicles at an international shipping port; listed vehicles and their availability are confirmed individually" fetchpriority="high" decoding="async">
+                    <span class="autos-image-note">Illustrative image · not confirmed inventory</span>
                 </div>
+            </div>
+            <div class="autos-hero-swoosh" aria-hidden="true"></div>
+        </section>
 
-                <div class="autos-hero-art autos-hero-showcase" data-autos-showcase="landing" role="region" aria-label="Featured vehicles" aria-live="polite"><p>Loading current vehicle opportunities...</p></div>
+        <section class="autos-shortcuts" aria-label="Vehicle and sourcing options">
+            <div class="container autos-shortcut-grid">
+                <button class="autos-shortcut" type="button" data-autos-availability="available_ghana">
+                    <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 26v-5l4-2 4-10h22l5 10 4 2v5m-39 0v10h6m-6-10h38v10h-6m-26 0h20m-20 0v-7h20v7M13 21h22M13 30h.1M35 30h.1"/></svg>
+                    <span><strong>Vehicles in Ghana</strong><small>Explore vehicles currently available locally.</small></span><span class="autos-shortcut-arrow" aria-hidden="true">→</span>
+                </button>
+                <button class="autos-shortcut" type="button" data-autos-service="Vehicle sourcing from China" data-autos-enquiry-type="sourcing">
+                    <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 31h38l-5 8H13zM10 26h28M15 26V9h17l7 8v9M18 14h10m-10 5h13M5 42h38"/></svg>
+                    <span><strong>Source from China</strong><small>Find and source your preferred vehicle from China.</small></span><span class="autos-shortcut-arrow" aria-hidden="true">→</span>
+                </button>
+                <button class="autos-shortcut" type="button" data-autos-service="Shipping and independent vehicle shipping assistance" data-autos-enquiry-type="shipping">
+                    <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 31h38l-5 8H13zM10 26h28M15 26V9h17l7 8v9M18 14h10m-10 5h13M5 42h38"/></svg>
+                    <span><strong>Shipping Support</strong><small>Coordinate shipping, documents and clearance support.</small></span><span class="autos-shortcut-arrow" aria-hidden="true">→</span>
+                </button>
+            </div>
+        </section>
+
+        <section class="autos-featured-section" aria-labelledby="autos-featured-title">
+            <div class="container">
+                <div class="autos-featured-heading" id="autos-featured-section"><div><p class="autos-eyebrow">Current opportunities</p><h2 id="autos-featured-title">Featured Vehicles</h2></div><p>Explore a selection of vehicles available in Ghana and for sourcing.</p><a href="#autos-catalogue">View All Vehicles <span aria-hidden="true">→</span></a></div>
+                <div class="autos-featured-showcase" data-autos-showcase="featured" role="region" aria-label="Featured vehicles" aria-live="polite"><p>Loading current vehicle opportunities…</p></div>
             </div>
         </section>
 
         <section class="autos-catalogue-section" id="autos-catalogue" aria-labelledby="autos-catalogue-title">
             <div class="container">
-                <div class="autos-section-heading">
-                    <p class="autos-eyebrow">LORDBLESS AUTOS catalogue</p>
-                    <h2 id="autos-catalogue-title">Explore Vehicles</h2>
-                    <p>Browse published vehicles and see whether they are available in Ghana or can be sourced. Confirmed specifications and costs are provided before a quotation.</p>
+                <div class="autos-section-heading autos-catalogue-heading">
+                    <div><p class="autos-eyebrow">LORDBLESS AUTOS catalogue</p><h2 id="autos-catalogue-title">Explore Vehicles</h2></div>
+                    <p>Search current listings or narrow your options with filters.</p>
                 </div>
-
                 <form id="autos-catalogue-filters" class="autos-catalogue-filters" role="search">
-                    <label>
-                        <span>Search</span>
-                        <input id="autos-catalogue-search" type="search" placeholder="Make, model or LORDBLESS reference">
-                    </label>
-                    <label>
-                        <span>Make</span>
-                        <select id="autos-filter-make"><option value="">All makes</option></select>
-                    </label>
-                    <label>
-                        <span>Year</span>
-                        <select id="autos-filter-year"><option value="">All years</option></select>
-                    </label>
-                    <label>
-                        <span>Body type</span>
-                        <select id="autos-filter-body"><option value="">All body types</option></select>
-                    </label>
-                    <label>
-                        <span>Fuel type</span>
-                        <select id="autos-filter-fuel"><option value="">All fuel types</option></select>
-                    </label>
-                    <label>
-                        <span>Availability</span>
-                        <select id="autos-filter-availability"><option value="">All vehicles</option><option value="available_ghana">Available in Ghana</option><option value="available_sourcing">Available for Sourcing</option><option value="reserved">Reserved</option></select>
-                    </label>
-                    <label>
-                        <span>Sort by</span>
-                        <select id="autos-filter-sort"><option value="newest">Newest additions</option><option value="oldest">Oldest additions</option><option value="name">Vehicle name</option></select>
-                    </label>
-                    <button class="autos-filter-reset" type="reset">Clear filters</button>
+                    <label class="autos-search-label"><span class="autos-sr-only">Search make, model or reference</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="autos-catalogue-search" type="search" placeholder="Search make, model or reference" aria-label="Search make, model or LORDBLESS reference"></label>
+                    <details class="autos-filter-disclosure">
+                        <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10m-7 6h4"/><circle cx="8" cy="6" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="11" cy="18" r="1.5"/></svg>Filters <span class="autos-filter-count" aria-label="0 active filters">0</span><span class="autos-filter-chevron" aria-hidden="true">&#8964;</span></summary>
+                        <div class="autos-filter-grid">
+                            <label><span>Make</span><select id="autos-filter-make"><option value="">All makes</option></select></label>
+                            <label><span>Year</span><select id="autos-filter-year"><option value="">All years</option></select></label>
+                            <label><span>Body type</span><select id="autos-filter-body"><option value="">All body types</option></select></label>
+                            <label><span>Fuel type</span><select id="autos-filter-fuel"><option value="">All fuel types</option></select></label>
+                            <label><span>Availability</span><select id="autos-filter-availability"><option value="">All vehicles</option><option value="available_ghana">Available in Ghana</option><option value="available_sourcing">Available for Sourcing</option><option value="reserved">Reserved</option></select></label>
+                            <label><span>Sort by</span><select id="autos-filter-sort"><option value="newest">Newest additions</option><option value="oldest">Oldest additions</option><option value="name">Vehicle name</option></select></label>
+                            <button class="autos-filter-reset" type="reset">Clear Filters</button>
+                        </div>
+                    </details>
                 </form>
-
                 <p id="autos-catalogue-status" class="autos-catalogue-status" role="status" aria-live="polite">Loading verified vehicles…</p>
                 <div id="autos-vehicle-grid" class="autos-vehicle-grid"></div>
                 <nav id="autos-pagination" class="autos-pagination" aria-label="Vehicle catalogue pages"></nav>
@@ -93,123 +109,65 @@
             </div>
         </section>
 
-        <section class="autos-section" id="how-it-works">
+
+
+        <section class="autos-services-section" id="autos-services" aria-labelledby="autos-services-title">
             <div class="container">
-                <div class="autos-section-heading">
-                    <p class="autos-eyebrow">A clear first step</p>
-                    <h2>Find the Right Vehicle</h2>
-                    <p>Start with a specific vehicle or describe what would suit you. We will review the request and let you know what information is needed to check it and prepare a quotation.</p>
-                </div>
-                <div class="autos-steps">
-                    <article class="autos-step"><span>01</span><h3>Share your vehicle request</h3><p>Tell us the make, model, preferred year or LORDBLESS vehicle reference if you have one. You can also describe the type of vehicle you need.</p></article>
-                    <article class="autos-step"><span>02</span><h3>We review the details</h3><p>We check the specific request and confirm which vehicle details, condition information and costs can be established.</p></article>
-                    <article class="autos-step"><span>03</span><h3>Receive a quotation</h3><p>After relevant details and costs are confirmed, our team can prepare a quotation for your consideration.</p></article>
+                <div class="autos-section-heading"><div><p class="autos-eyebrow">Support through your vehicle journey</p><h2 id="autos-services-title">Our Services</h2></div><p>Clear vehicle support from selection through shipping and clearance coordination.</p></div>
+                <div class="autos-service-grid autos-service-grid-compact">
+                    <article><span class="autos-service-icon"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 19v-4l3-1 3-7h14l4 7 3 1v4m-27 0v7h4m-4-7h27v7h-4m-19 0h15m-15 0v-5h15v5M9 17h15"/></svg></span><h3>Vehicle Sourcing</h3><p>Vehicle selection guidance, automotive consultancy, sourcing and purchase assistance from China.</p><button type="button" data-autos-service="Vehicle sourcing and purchase assistance" data-autos-enquiry-type="sourcing">Enquire <span aria-hidden="true">&#8594;</span></button></article>
+                    <article><span class="autos-service-icon"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="m16 3 11 4v8c0 7-4 11-11 14C9 26 5 22 5 15V7zM10 16l4 4 8-9"/></svg></span><h3>Vehicle Inspection</h3><p>Coordinate vehicle inspections and condition assessment before purchase.</p><button type="button" data-autos-service="Vehicle inspection and condition assessment" data-autos-enquiry-type="inspection">Enquire <span aria-hidden="true">&#8594;</span></button></article>
+                    <article><span class="autos-service-icon"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 21h26l-4 6H9zM8 18h16M11 18V7h11l5 6v5M3 30h26"/></svg></span><h3>Shipping and Logistics</h3><p>Vehicle transportation and independent shipping assistance.</p><button type="button" data-autos-service="Shipping and independent shipping assistance" data-autos-enquiry-type="shipping">Enquire <span aria-hidden="true">&#8594;</span></button></article>
+                    <article><span class="autos-service-icon"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 4h14l5 5v19H7zM20 4v6h6M11 16h11m-11 5h11"/></svg></span><h3>Documentation and Clearance</h3><p>Purchase and shipping documents, with customs clearance coordination.</p><button type="button" data-autos-service="Documentation and customs clearance coordination" data-autos-enquiry-type="documentation">Enquire <span aria-hidden="true">&#8594;</span></button></article>
                 </div>
             </div>
         </section>
 
-        <section class="autos-section autos-services" id="autos-services" aria-labelledby="autos-services-title">
-            <div class="container">
-                <div class="autos-section-heading"><p class="autos-eyebrow">Support for your purchase journey</p><h2 id="autos-services-title">AUTOS Services</h2><p>Our team provides guidance directly and coordinates selected activities with appropriate service partners.</p></div>
-                <div class="autos-service-grid">
-                    <article><span aria-hidden="true">⌕</span><h3>Vehicle Sourcing</h3><p>Identify suitable vehicles from China around your needs and budget.</p></article>
-                    <article><span aria-hidden="true">✓</span><h3>Inspection and Evaluation</h3><p>Coordinate inspection and condition evaluation before purchase.</p></article>
-                    <article><span aria-hidden="true">↗</span><h3>Purchase Assistance</h3><p>Support supplier communication, purchase coordination and transaction documents.</p></article>
-                    <article><span aria-hidden="true">⇢</span><h3>Shipping and Logistics</h3><p>Coordinate transportation from China to Ghana with relevant partners.</p></article>
-                    <article><span aria-hidden="true">▤</span><h3>Documentation Support</h3><p>Guidance with relevant purchase, export and shipping documents.</p></article>
-                    <article><span aria-hidden="true">◎</span><h3>Port and Customs Support</h3><p>Coordination and guidance through clearance procedures with service partners.</p></article>
-                    <article><span aria-hidden="true">↔</span><h3>Independent Shipping Assistance</h3><p>Help arrange transportation for customers who already purchased in China.</p></article>
-                    <article><span aria-hidden="true">◇</span><h3>Automotive Consultancy</h3><p>Discuss specifications, sourcing options and vehicle selection.</p></article>
-                </div>
-                <a class="button button-primary autos-service-cta" href="#autos-enquiry">Discuss an AUTOS service</a>
-            </div>
-        </section>
 
-        <section class="autos-section autos-why-us" aria-labelledby="autos-why-title">
-            <div class="container"><div class="autos-section-heading"><p class="autos-eyebrow">LORDBLESS AUTOS</p><h2 id="autos-why-title">Why Choose LORDBLESS AUTOS?</h2></div><div class="autos-why-grid">
-                <article><h3>Guided Vehicle Sourcing</h3><p>We help you identify suitable vehicles and understand your options before making commitments.</p></article>
-                <article><h3>Support Beyond Vehicle Selection</h3><p>We help navigate inspection coordination, documentation, shipping and logistics support.</p></article>
-                <article><h3>Transparent Communication</h3><p>We clarify availability, specifications, costs and relevant requirements before you proceed.</p></article>
-            </div></div>
-        </section>
 
         <section class="autos-enquiry-section" id="autos-enquiry" aria-labelledby="autos-enquiry-title">
             <div class="container autos-enquiry-layout">
                 <div class="autos-enquiry-intro">
-                    <p class="autos-eyebrow">LORDBLESS AUTOS</p>
-                    <h2 id="autos-enquiry-title">Start Your Vehicle Enquiry</h2>
-                    <p>Share the vehicle you are looking for and where in Ghana it is needed. We will review your request and contact you using your preferred method.</p>
-                    <p class="autos-enquiry-contact">Prefer WhatsApp? <a href="https://wa.me/4915754780010?text=Hello%20LORDBLESS%20AUTOS%2C%20I%27d%20like%20to%20ask%20about%20sourcing%20a%20vehicle%20from%20China." target="_blank" rel="noopener noreferrer">Message LORDBLESS CONSULTANCY</a>.</p>
-                    <p class="autos-enquiry-note">No public prices or unverified vehicle listings are shown. Availability, specifications and transaction costs are checked for each request.</p>
+                    <p class="autos-eyebrow">Start with a conversation</p>
+                    <h2 id="autos-enquiry-title">Start Your Enquiry</h2>
+                    <p>Tell us what you need. Our team will contact you to discuss the next steps.</p>
+                    <p class="autos-enquiry-contact">Prefer WhatsApp? <a href="https://wa.me/4915754780010" target="_blank" rel="noopener noreferrer">Message LORDBLESS CONSULTANCY</a>.</p>
+                    <div class="autos-quote-note"><strong>Quotation information</strong><span>Your initial quotation covers the vehicle purchase price and our service fee. Shipping, duties, insurance and clearance costs are assessed separately.</span></div>
                 </div>
-
                 <form id="autos-enquiry-form" class="autos-enquiry-form" novalidate>
-                    <div class="autos-form-grid">
-                        <div class="autos-form-field">
-                            <label for="autos-full-name">Full name <span aria-hidden="true">*</span></label>
-                            <input id="autos-full-name" name="full_name" autocomplete="name" required maxlength="160">
-                        </div>
-                        <div class="autos-form-field">
-                            <label for="autos-whatsapp">WhatsApp number <span aria-hidden="true">*</span></label>
-                            <input id="autos-whatsapp" name="whatsapp" type="tel" autocomplete="tel" placeholder="Include country code" required maxlength="60">
-                        </div>
-                        <div class="autos-form-field">
-                            <label for="autos-email">Email address <span aria-hidden="true">*</span></label>
-                            <input id="autos-email" name="email" type="email" autocomplete="email" required maxlength="254">
-                        </div>
-                        <div class="autos-form-field">
-                            <label for="autos-contact-method">Preferred contact method <span aria-hidden="true">*</span></label>
-                            <select id="autos-contact-method" name="preferred_contact" required>
-                                <option value="">Choose one</option>
-                                <option value="whatsapp">WhatsApp</option>
-                                <option value="email">Email</option>
-                            </select>
-                        </div>
-                        <div class="autos-form-field autos-form-field-full">
-                            <label for="autos-vehicle">Describe the Vehicle You Are Looking For <span aria-hidden="true">*</span></label>
-                            <input id="autos-vehicle" name="vehicle_request" placeholder="Make, model, or reference if known" required maxlength="300">
-                        </div>
-                        <div class="autos-form-field">
-                            <label for="autos-year">Preferred year <span class="autos-optional">Optional</span></label>
-                            <input id="autos-year" name="preferred_year" inputmode="numeric" placeholder="If known" maxlength="30">
-                        </div>
-                        <div class="autos-form-field">
-                            <label for="autos-destination">Destination in Ghana <span aria-hidden="true">*</span></label>
-                            <input id="autos-destination" name="destination" placeholder="City or port" required maxlength="160">
-                        </div>
-                        <div class="autos-form-field autos-form-field-full">
-                            <label for="autos-budget">Budget range <span class="autos-optional">Optional</span></label>
-                            <input id="autos-budget" name="budget" placeholder="Include currency if you wish" maxlength="120">
-                        </div>
-                        <div class="autos-form-field autos-form-field-full">
-                            <label for="autos-requirements">Other requirements <span class="autos-optional">Optional</span></label>
-                            <textarea id="autos-requirements" name="requirements" rows="4" placeholder="Tell us what else matters to you." maxlength="2000"></textarea>
-                        </div>
-                    </div>
-                    <label class="autos-consent">
-                        <input type="checkbox" name="consent" required>
-                        <span>LORDBLESS CONSULTANCY may contact me about this vehicle enquiry.</span>
-                    </label>
-                    <button class="button button-primary autos-submit-button" type="submit">Send Vehicle Enquiry</button>
+                    <fieldset class="autos-form-group"><legend>Personal Details</legend><div class="autos-form-grid">
+                        <div class="autos-form-field"><label for="autos-full-name">Full name <span aria-hidden="true">*</span></label><input id="autos-full-name" name="full_name" autocomplete="name" required maxlength="160"></div>
+                        <div class="autos-form-field"><label for="autos-whatsapp">WhatsApp number <span aria-hidden="true">*</span></label><input id="autos-whatsapp" name="whatsapp" type="tel" autocomplete="tel" placeholder="Include country code" required maxlength="60"></div>
+                        <div class="autos-form-field"><label for="autos-email">Email address <span aria-hidden="true">*</span></label><input id="autos-email" name="email" type="email" autocomplete="email" required maxlength="254"></div>
+                        <div class="autos-form-field"><label for="autos-contact-method">Preferred contact method <span aria-hidden="true">*</span></label><select id="autos-contact-method" name="preferred_contact" required><option value="">Choose one</option><option value="whatsapp">WhatsApp</option><option value="email">Email</option></select></div>
+                    </div></fieldset>
+                    <fieldset class="autos-form-group"><legend>Vehicle or Service Details</legend><div class="autos-form-grid">
+                        <div class="autos-form-field autos-form-field-full"><label for="autos-request-category">What do you need? <span aria-hidden="true">*</span></label><select id="autos-request-category" name="request_category" required><option value="vehicle">Vehicle enquiry</option><option value="sourcing">Vehicle sourcing</option><option value="inspection">Vehicle inspection</option><option value="shipping">Shipping and logistics</option><option value="documentation">Documentation and clearance</option></select></div>
+                        <div class="autos-form-field autos-form-field-full"><label id="autos-vehicle-label" for="autos-vehicle"><span id="autos-vehicle-label-copy">Vehicle, make/model or LORDBLESS reference</span> <span id="autos-vehicle-required" aria-hidden="true">*</span><span id="autos-vehicle-optional" class="autos-optional" hidden>Optional</span></label><input id="autos-vehicle" name="vehicle_request" placeholder="Enter a vehicle, make, model or reference" maxlength="300"></div>
+                        <div class="autos-form-field"><label for="autos-year">Preferred year <span class="autos-optional">Optional</span></label><input id="autos-year" name="preferred_year" inputmode="numeric" placeholder="If known" maxlength="30"></div>
+                        <div class="autos-form-field"><label for="autos-budget">Budget range <span class="autos-optional">Optional</span></label><input id="autos-budget" name="budget" placeholder="Include currency if you wish" maxlength="120"></div>
+                        <div class="autos-form-field"><label for="autos-destination">Destination in Ghana <span class="autos-optional">Optional</span></label><input id="autos-destination" name="destination" placeholder="City or port" maxlength="160"></div>
+                        <div class="autos-form-field autos-form-field-full"><label for="autos-requirements">Additional information <span class="autos-optional">Optional</span></label><textarea id="autos-requirements" name="requirements" rows="4" placeholder="Vehicle sourcing, shipping support or other requirements." maxlength="2000"></textarea></div>
+                    </div></fieldset>
+                    <label class="autos-consent"><input type="checkbox" name="consent" required><span>LORDBLESS CONSULTANCY may contact me about this enquiry.</span></label>
+                    <button class="button button-primary autos-submit-button" type="submit">Send Enquiry</button>
                 </form>
                 <p id="autos-enquiry-status" class="autos-enquiry-status" role="status" aria-live="polite"></p>
             </div>
         </section>
 
-        <section class="autos-caution">
-            <div class="container">
-                <p>Vehicle availability, identity, condition and specifications are checked individually. Export eligibility, Ghana import requirements, shipping, duties, clearing costs and delivery timing must also be confirmed for each vehicle and transaction. No financing, import approval, fixed landed cost or delivery date is promised.</p>
-            </div>
-        </section>
+        <section class="autos-important-section" aria-labelledby="autos-important-title"><div class="container autos-important-inner"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12"/><path d="M16 14v9m0-14h.1"/></svg><div><h2 id="autos-important-title">Important Information</h2><p>Vehicle availability, specifications and condition are confirmed individually. Shipping, import duties, clearance costs and delivery timelines depend on each transaction. Vehicle identity and export eligibility require appropriate verification; no financing, import approval, fixed landed cost or delivery date is guaranteed.</p></div></div></section>
     </main>
 
-    <footer class="autos-footer">
-        <div class="container autos-footer-inner">
-            <a href="index.html">LORDBLESS CONSULTANCY</a>
-            <span>LORDBLESS AUTOS · A division of LORDBLESS CONSULTANCY</span>
-            <a href="index.html#contact">Contact</a>
-        </div>
-    </footer>
+    <footer class="autos-footer"><div class="container autos-footer-grid">
+        <div class="autos-footer-brand"><a href="autos.html" aria-label="LORDBLESS AUTOS home"><img src="images/autos/lordbless-autos-logo-optimized.png" alt="LORDBLESS AUTOS, a division of LORDBLESS CONSULTANCY"></a><p>Connecting People. Moving Possibilities.</p></div>
+        <div class="autos-footer-links"><strong>Explore</strong><a href="#autos-catalogue">Vehicle Catalogue</a><a href="#autos-services">Our Services</a><a href="autos-portal.html">Customer Portal</a><a href="index.html">Main Website</a></div>
+        <div class="autos-footer-contact"><strong>Contact</strong><a href="https://wa.me/4915754780010" target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a></div>
+        <div class="autos-footer-bottom"><span>&copy; 2026 LORDBLESS CONSULTANCY. All rights reserved.</span></div>
+    </div><!-- Inert legal group scaffold: activate only after approved public policy routes are confirmed. --><template id="autos-footer-legal-group"><div class="autos-footer-legal"><strong>Legal</strong></div></template></footer>
+
+    <a href="https://wa.me/4915754780010" class="lordbless-floating-whatsapp" target="_blank" rel="noopener noreferrer" aria-label="Chat with LORDBLESS AUTOS on WhatsApp" title="Chat with LORDBLESS AUTOS on WhatsApp"><span class="lordbless-whatsapp-icon" aria-hidden="true"><svg viewBox="0 0 32 32" width="28" height="28" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M19.11 17.21c-.28-.14-1.65-.81-1.91-.9-.26-.1-.45-.14-.64.14-.19.28-.73.9-.9 1.09-.16.19-.33.21-.61.07-.28-.14-1.17-.43-2.23-1.38-.82-.73-1.38-1.63-1.54-1.91-.16-.28-.02-.43.12-.57.13-.13.28-.33.43-.5.14-.17.3-.47.28-.47.09-.19.21-.36.14-.5-.07-.14-.64-1.54-.88-2.11-.23-.55-.47-.47-.64-.48h-.55c-.19 0-.5.07-.76.36-.26.28-1 1-.1 2.4.9 1.4 1.69 2.73 4.09 3.83.57.26 1.02.42 1.37.54.58.18 1.11.16 1.53.1.47-.07 1.45-.59 1.65-1.16.21-.57.21-1.05.14-1.16-.07-.1-.26-.16-.54-.3z"/><path d="M16.02 3.2c-7.07 0-12.82 5.75-12.82 12.82 0 2.26.59 4.46 1.71 6.4L3.08 28.8l6.53-1.71a12.76 12.76 0 0 0 6.41 1.72h.01c7.07 0 12.82-5.75 12.82-12.82S23.1 3.2 16.02 3.2zm0 23.5h-.01a10.67 10.67 0 0 1-5.44-1.5l-.39-.23-3.88 1.02 1.04-3.78-.25-.39a10.65 10.65 0 1 1 8.93 4.88z"/></svg></span><span class="lordbless-whatsapp-label">Chat with us</span></a>
+    <button type="button" class="public-back-top" aria-label="Back to top">↑</button>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="js/supabase-config.js"></script>

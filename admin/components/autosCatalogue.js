@@ -584,7 +584,9 @@ window.LORDBLESS_AUTOS_ADMIN = (() => {
         for (let offset = 0; offset < ids.length; offset += 100) {
             const subset = ids.slice(offset, offset + 100);
             const [vehiclesResult, photosResult] = await Promise.all([
-                lordblessSupabase.from("autos_vehicles").select("id,reference,make,model,year,mileage_km,condition,body_type,fuel_type,transmission,drivetrain,engine,description,supplier_name,supplier_vehicle_id,supplier_listing_url,verification_status,status").in("id", subset),
+                // Keep this projection aligned with assertExistingVehicleMatches: post-import
+                // verification must compare the persisted notes, not an omitted field.
+                lordblessSupabase.from("autos_vehicles").select("id,reference,make,model,year,mileage_km,condition,body_type,fuel_type,transmission,drivetrain,engine,description,verification_notes,supplier_name,supplier_vehicle_id,supplier_listing_url,verification_status,status").in("id", subset),
                 lordblessSupabase.from("autos_vehicle_photos").select("vehicle_id,storage_path,sort_order,is_cover").in("vehicle_id", subset)
             ]);
             if (vehiclesResult.error) throw new Error(`Final vehicle validation failed: ${vehiclesResult.error.message}`);
