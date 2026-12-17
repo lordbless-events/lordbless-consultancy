@@ -2,10 +2,6 @@
 window.LORDBLESS_AUTOS_ADMIN = (() => {
     const BUCKET = "lordbless-autos-catalogue";
     const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
-    const PILOT_REFERENCE_BY_SUPPLIER = new Map([
-        ["2529", "LBC-CAR-0001"], ["2822", "LBC-CAR-0002"], ["YEK-2026-556", "LBC-CAR-0003"],
-        ["YEK-2026-005", "LBC-CAR-0004"], ["YEK-2026-607", "LBC-CAR-0005"]
-    ]);
     const REVERIFY_FIELDS = [
         "make", "model", "year", "mileage_km", "condition", "fuel_type",
         "transmission", "drivetrain", "engine", "description",
@@ -18,8 +14,8 @@ window.LORDBLESS_AUTOS_ADMIN = (() => {
     let notice = "";
     let error = "";
     let busy = false;
-    let bulkPackage = { vehiclesFile: null, mappingFile: null, imageFiles: [], records: null, mapping: null, photoFiles: null, preflight: null };
-    let bulkStatus = "Select the three V3 inputs, then validate the package and production access.";
+    let bulkPackage = { vehiclesFile: null, mappingFile: null, imageFiles: [], records: null, mapping: null, photoFiles: null, preflight: null, config: null };
+    let bulkStatus = "Select a vehicle package, photo mapping, and matching image files, then validate before import.";
     let bulkErrors = [];
 
     async function render(container) {
@@ -76,7 +72,7 @@ window.LORDBLESS_AUTOS_ADMIN = (() => {
         const opt = (value, label, current) => `<option value="${escape(value)}" ${current === value ? "selected" : ""}>${escape(label)}</option>`;
         const canManage = typeof hasPermission === "function" && hasPermission(typeof getCurrentUser === "function" ? getCurrentUser() : null, "autos.manage");
         root.innerHTML = `<section class="section autos-admin">
-            <div class="section-header"><div><h2>LORDBLESS AUTOS Catalogue</h2><p class="section-subtitle">Draft, verify and publish catalogue records. Public visitors see only verified, published vehicles.</p></div><div class="autos-admin-toolbar"><button type="button" class="secondary-button" data-autos-import-toggle ${canManage ? "" : "hidden"}>Import V3 Vehicle Catalogue</button><button type="button" class="primary-button" data-autos-new>New draft</button></div></div>
+            <div class="section-header"><div><h2>LORDBLESS AUTOS Catalogue</h2><p class="section-subtitle">Draft, verify and publish catalogue records. Public visitors see only verified, published vehicles.</p></div><div class="autos-admin-toolbar"><button type="button" class="secondary-button" data-autos-import-toggle ${canManage ? "" : "hidden"}>Import Vehicle Batch</button><button type="button" class="primary-button" data-autos-new>New draft</button></div></div>
             ${error ? `<p class="autos-admin-alert is-error" role="alert">${escape(error)}</p>` : ""}
             ${notice ? `<p class="autos-admin-alert" role="status">${escape(notice)}</p>` : ""}
             ${canManage ? renderBulkImporter(escape) : ""}
@@ -120,16 +116,16 @@ window.LORDBLESS_AUTOS_ADMIN = (() => {
     function renderBulkImporter(escape) {
         const count = bulkPackage.imageFiles.length;
         return `<section class="autos-admin-bulk" data-autos-import-panel hidden aria-labelledby="autos-import-title">
-            <h3 id="autos-import-title">Temporary authenticated V3 import</h3>
-            <p>Imports approved vehicle rows as drafts, then uploads and associates only the 630 mapped images. Uses this signed-in Admin session, <code>autos.manage</code>, and the existing private bucket.</p>
+            <h3 id="autos-import-title">Authenticated catalogue batch import</h3>
+            <p>Validates configurable vehicle records and their mapped local photos, then adds new records as drafts through this signed-in Admin session, <code>autos.manage</code>, and the existing private bucket. Supplier and verification fields remain in the private vehicle table; the public view exposes only its approved public fields.</p>
             <div class="autos-admin-bulk-inputs">
-                <label>Catalogue preparation JSON<input type="file" accept="application/json,.json" data-autos-import-json></label>
+                <label>Vehicle package JSON<input type="file" accept="application/json,.json" data-autos-import-json></label>
                 <label>Photograph mapping CSV<input type="file" accept="text/csv,.csv" data-autos-import-csv></label>
-                <label>V3 images folder (choose <code>autos-research/images</code>)<input type="file" accept="image/jpeg,image/png,image/webp,image/avif" webkitdirectory directory multiple data-autos-import-images></label>
+                <label>Matching image folder<input type="file" accept="image/jpeg,image/png,image/webp,image/avif" webkitdirectory directory multiple data-autos-import-images></label>
             </div>
             <p class="autos-admin-bulk-selected" data-autos-import-selected>${count ? `${count} image files selected.` : "No images folder selected."}</p>
-            <div class="autos-admin-actions"><button type="button" class="secondary-button" data-autos-import-validate ${busy ? "disabled" : ""}>Validate package and production</button><button type="button" class="primary-button" data-autos-import-run disabled>Import 50 vehicles and 630 photographs</button></div>
-            <progress data-autos-import-progress max="100" value="0" aria-label="V3 import progress"></progress>
+            <div class="autos-admin-actions"><button type="button" class="secondary-button" data-autos-import-validate ${busy ? "disabled" : ""}>Validate package and production</button><button type="button" class="primary-button" data-autos-import-run disabled>Import validated batch</button></div>
+            <progress data-autos-import-progress max="100" value="0" aria-label="Catalogue batch import progress"></progress>
             <p class="autos-admin-bulk-status" role="status" aria-live="polite" data-autos-import-status>${escape(bulkStatus)}</p>
             <ul class="autos-admin-bulk-errors" data-autos-import-errors>${bulkErrors.map(item => `<li>${escape(item)}</li>`).join("")}</ul>
         </section>`;
@@ -207,10 +203,11 @@ window.LORDBLESS_AUTOS_ADMIN = (() => {
             const csvText = await bulkPackage.mappingFile.text();
             const mapping = parseCsv(csvText);
             const validated = validateImportFiles(rows, mapping, bulkPackage.imageFiles);
+            bulkPackage.config = validated.config;
             bulkPackage.records = validated.records;
             bulkPackage.mapping = validated.mapping;
             bulkPackage.photoFiles = validated.photoFiles;
-            bulkStatus = "Package valid. Checking authenticated user, project, permissions, tables, references, and private Storage bucket...";
+            bulkStatus = `Package valid (${validated.records.length} vehicles, ${validated.mapping.length} mapped photos). Checking authenticated user, project, permissions, references, and private Storage bucket...`;
             setBulkStatus(bulkStatus);
             const preflight = await runProductionPreflight(validated.records, validated.mapping);
             bulkPackage.preflight = preflight;
@@ -230,90 +227,135 @@ window.LORDBLESS_AUTOS_ADMIN = (() => {
         }
     }
 
-    function validateImportFiles(rows, mapping, files) {
+    function validateImportFiles(input, mapping, files) {
         const problems = [];
-        if (!Array.isArray(rows) || rows.length !== 50) problems.push(`Expected 50 vehicle rows; found ${Array.isArray(rows) ? rows.length : "invalid JSON structure"}.`);
-        if (!Array.isArray(mapping) || mapping.length !== 630) problems.push(`Expected 630 photo mappings; found ${Array.isArray(mapping) ? mapping.length : 0}.`);
-        if (problems.length) throw new Error(problems.join(" "));
+        const config = Array.isArray(input)
+            ? { batch_id: "legacy-v3", records: input, legacy_format: true }
+            : input && typeof input === "object" ? input : null;
+        if (!config || !Array.isArray(config.records) || !config.records.length) throw new Error("Vehicle package must contain a non-empty records array.");
+        if (!Array.isArray(mapping) || !mapping.length) throw new Error("Photograph mapping must contain at least one mapped image.");
+        if (!Array.isArray(files) || !files.length) throw new Error("Select the local image files that match the photograph mapping.");
+        const batchId = String(config.batch_id || "").trim();
+        if (!/^[A-Za-z0-9][A-Za-z0-9._-]{1,79}$/.test(batchId)) problems.push("Package batch_id is required and may contain only letters, numbers, dots, underscores, and hyphens.");
+        const supplierDefault = String(config.supplier_name || "").trim();
+        if (!config.legacy_format && config.verification_status !== "verified") problems.push("A new-format vehicle package must declare verification_status=verified after source review; unverified shortlist leads cannot be imported.");
+        const referenceStart = config.reference_start == null || config.reference_start === "" ? null : Number(config.reference_start);
+        if (referenceStart != null && (!Number.isInteger(referenceStart) || referenceStart < 1 || referenceStart > 9999)) problems.push("reference_start must be an integer from 1 to 9999.");
 
-        const refs = new Set();
-        const suppliers = new Set();
-        const listings = new Set();
-        let nextReference = 6;
-        const records = rows.map(row => ({ ...row }));
+        const records = config.records.map(row => ({ ...row }));
+        const suppliedRefs = records.filter(row => row.reference).map(row => Number(String(row.reference).match(/(\d{4})$/)?.[1] || 0));
+        let nextReference = referenceStart || (suppliedRefs.length ? Math.max(...suppliedRefs) + 1 : null);
+        const refs = new Set(), supplierKeys = new Set(), listingKeys = new Set(), offerKeys = new Set();
         for (const row of records) {
-            if (!row.supplier_name || !row.supplier_vehicle_id || !row.supplier_listing_url || !row.make || !row.model) problems.push(`A vehicle is missing a required identity field: ${row.supplier_vehicle_id || row.model || "unknown row"}.`);
-            const supplierKey = `${row.supplier_name}|${row.supplier_vehicle_id}`;
-            if (suppliers.has(supplierKey)) problems.push(`Duplicate supplier identifier: ${row.supplier_vehicle_id}.`);
-            suppliers.add(supplierKey);
-            if (listings.has(row.supplier_listing_url)) problems.push(`Duplicate supplier listing URL: ${row.supplier_listing_url}.`);
-            listings.add(row.supplier_listing_url);
-            if (row.reference == null || row.reference === "") row.reference = `LBC-CAR-${String(nextReference++).padStart(4, "0")}`;
-            if (!/^LBC-CAR-\d{4}$/.test(row.reference) || refs.has(row.reference)) problems.push(`Invalid or duplicate catalogue reference: ${row.reference}.`);
+            row.supplier_name = String(row.supplier_name || supplierDefault).trim();
+            row.supplier_vehicle_id = String(row.supplier_vehicle_id || "").trim();
+            row.supplier_listing_url = String(row.supplier_listing_url || "").trim();
+            row.make = String(row.make || "").trim();
+            row.model = String(row.model || "").trim();
+            if (!row.supplier_name || !row.supplier_vehicle_id || !row.supplier_listing_url || !row.make || !row.model) problems.push(`A vehicle is missing supplier, listing, make, or model identity (${row.supplier_vehicle_id || row.model || "unknown row"}).`);
+            const supplierKey = getSupplierKey(row);
+            if (supplierKeys.has(supplierKey)) problems.push(`Duplicate supplier vehicle identifier in package: ${row.supplier_vehicle_id || "unknown"}.`);
+            supplierKeys.add(supplierKey);
+            try {
+                const url = new URL(row.supplier_listing_url);
+                if (url.protocol !== "https:" || url.username || url.password) problems.push(`${row.reference || row.supplier_vehicle_id} must use an HTTPS supplier URL without embedded credentials.`);
+                row.supplier_listing_url = url.href;
+            } catch { problems.push(`${row.reference || row.supplier_vehicle_id} has an invalid supplier listing URL.`); }
+            const listingKey = `${row.supplier_name.toLowerCase()}|${row.supplier_listing_url.toLowerCase()}`;
+            if (listingKeys.has(listingKey)) problems.push(`Duplicate supplier listing URL in package: ${row.supplier_listing_url}.`);
+            listingKeys.add(listingKey);
+            if (!row.reference) {
+                if (!Number.isInteger(nextReference) || nextReference > 9999) problems.push(`No safe reference can be assigned to ${row.supplier_vehicle_id}; add a reference or reference_start to the package.`);
+                else row.reference = `LBC-CAR-${String(nextReference++).padStart(4, "0")}`;
+            }
+            if (!/^LBC-CAR-\d{4}$/.test(String(row.reference)) || refs.has(row.reference)) problems.push(`Invalid or duplicate catalogue reference: ${row.reference || "missing"}.`);
             refs.add(row.reference);
-            if (row.year != null && (Number(row.year) < 2016 || Number(row.year) > 2100)) problems.push(`${row.reference} has a year outside the database constraint.`);
-            if (row.mileage_km != null && Number(row.mileage_km) < 0) problems.push(`${row.reference} has negative mileage.`);
-            if (row.year != null && row.year !== "" && !Number.isInteger(Number(row.year))) problems.push(`${row.reference} has an invalid year value.`);
-            if (row.mileage_km != null && row.mileage_km !== "" && (!Number.isInteger(Number(row.mileage_km)) || Number(row.mileage_km) < 0)) problems.push(`${row.reference} has an invalid mileage value.`);
-            try { if (new URL(row.supplier_listing_url).hostname !== "cbbase.com" || new URL(row.supplier_listing_url).protocol !== "https:") problems.push(`${row.reference} must use its exact HTTPS CBBase listing URL.`); }
-            catch { problems.push(`${row.reference} has an invalid supplier listing URL.`); }
             row.year = row.year == null || row.year === "" ? null : Number(row.year);
             row.mileage_km = row.mileage_km == null || row.mileage_km === "" ? null : Number(row.mileage_km);
+            if (row.year != null && (!Number.isInteger(row.year) || row.year < 2016 || row.year > 2100)) problems.push(`${row.reference} has a year outside the database constraint.`);
+            if (row.mileage_km != null && (!Number.isInteger(row.mileage_km) || row.mileage_km < 0)) problems.push(`${row.reference} has invalid mileage.`);
             row.status = "draft";
-            row.verification_status = "pending";
+            row.verification_status = config.legacy_format ? "pending" : String(row.verification_status || config.verification_status || "pending");
+            if (!config.legacy_format && row.verification_status !== "verified") problems.push(`${row.reference || row.supplier_vehicle_id} is not verified for import.`);
+            const offerKey = getOfferKey(row);
+            if (offerKeys.has(offerKey)) problems.push(`Duplicate make/model/year and powertrain offering in package: ${row.make} ${row.model} ${row.year || "year unknown"}.`);
+            offerKeys.add(offerKey);
         }
-        const expectedRefs = Array.from({ length: 50 }, (_, i) => `LBC-CAR-${String(i + 1).padStart(4, "0")}`);
-        if (expectedRefs.some(ref => !refs.has(ref)) || refs.size !== 50) problems.push("References must be exactly LBC-CAR-0001 through LBC-CAR-0050.");
-        for (const [supplierId, reference] of PILOT_REFERENCE_BY_SUPPLIER) {
-            if (records.find(row => String(row.supplier_vehicle_id) === supplierId)?.reference !== reference) problems.push(`Pilot vehicle ${supplierId} must retain ${reference}.`);
-        }
-        const pilotRefs = records.filter(row => Number(row.reference.slice(-4)) <= 5).map(row => Number(row.reference.slice(-4))).sort((a, b) => a - b);
-        if (pilotRefs.join(",") !== "1,2,3,4,5") problems.push("The five pilot references are not all present exactly once.");
-        if (problems.length) throw new Error(problems.join(" "));
+        if (supplierDefault && records.some(row => row.supplier_name.toLowerCase() !== supplierDefault.toLowerCase())) problems.push("Every record must use the package's declared supplier_name.");
+        if (problems.length) throw new Error(problems.slice(0, 16).join(" ") + (problems.length > 16 ? ` Plus ${problems.length - 16} more validation errors.` : ""));
 
-        const byListing = new Map(records.map(row => [String(row.supplier_listing_url), row]));
-        const mapKeys = new Set();
-        const coverCounts = new Map();
-        const orderSets = new Map();
-        const photoFiles = new Map();
+        const recordsByReference = new Map(records.map(row => [row.reference, row]));
+        const recordsBySupplier = new Map(records.map(row => [getSupplierKey(row), row]));
         const normalizedFiles = new Map();
         for (const file of files) {
-            if (!file.type.startsWith("image/") || file.size > MAX_IMAGE_BYTES) continue;
+            if (!/^image\/(jpeg|png|webp|avif)$/i.test(file.type || "") || file.size > MAX_IMAGE_BYTES) continue;
             const path = normalizeSelectedImagePath(file.webkitRelativePath || file.name);
             if (!normalizedFiles.has(path)) normalizedFiles.set(path, []);
             normalizedFiles.get(path).push(file);
         }
+        const mapKeys = new Set(), coverCounts = new Map(), orderSets = new Map(), mappedFilePaths = new Set(), photoFiles = new Map();
         const normalizedMapping = mapping.map(item => {
-            const row = byListing.get(String(item.ListingURL || ""));
-            const supplierId = String(row?.supplier_vehicle_id || "");
-            if (!row || (item.SupplierVehicleID && supplierId !== String(item.SupplierVehicleID))) problems.push(`Photo mapping does not match a selected vehicle/listing: ${item.ListingURL || "unknown"}.`);
-            if (item.DownloadStatus !== "Downloaded") problems.push(`Photo is not marked downloaded: ${item.DownloadedFile || "unknown file"}.`);
-            const order = Number(item.ImageOrder);
-            if (!Number.isInteger(order) || order < 1) problems.push(`Invalid image order for ${item.DownloadedFile || "photo"}.`);
-            const expectedPath = String(item.DownloadedFile || "").replace(/\\/g, "/").replace(/^.*?autos-research\//, "");
-            if (!/^images\/(?:LBC-CAR-\d{4}|LBC-RS-\d{3})\/(?:cover\.jpg|gallery-\d{2}\.jpg)$/.test(expectedPath)) problems.push(`Photo mapping contains an unexpected image path: ${expectedPath}.`);
-            const key = `${supplierId}|${order}`;
+            const reference = String(item.Reference || item.reference || item.VehicleReference || item.vehicle_reference || "").trim();
+            const supplierId = String(item.SupplierVehicleID || item.supplier_vehicle_id || item.supplier_id || "").trim();
+            const listingUrl = String(item.ListingURL || item.supplier_listing_url || item.source_listing_url || "").trim();
+            let row = reference ? recordsByReference.get(reference) : null;
+            if (!row && supplierId) row = recordsBySupplier.get(`${supplierDefault.toLowerCase()}|${supplierId.toLowerCase()}`) || records.find(candidate => candidate.supplier_vehicle_id.toLowerCase() === supplierId.toLowerCase());
+            if (!row && listingUrl) row = records.find(candidate => candidate.supplier_listing_url === listingUrl);
+            if (!row || (supplierId && supplierId.toLowerCase() !== row.supplier_vehicle_id.toLowerCase()) || (listingUrl && listingUrl !== row.supplier_listing_url)) problems.push(`Photo mapping does not identify a matching package vehicle (${reference || supplierId || listingUrl || "unknown"}).`);
+            const order = Number(item.ImageOrder || item.image_order || item.order || item.sort_order + 1);
+            const downloadedFile = String(item.DownloadedFile || item.downloaded_file || item.filename || item.path || "").replace(/\\/g, "/");
+            const expectedPath = normalizeSelectedImagePath(downloadedFile);
+            if (!Number.isInteger(order) || order < 1) problems.push(`Invalid photo order for ${downloadedFile || "mapped photo"}.`);
+            if (!/^images\/[^/]+\/[^/]+\.(?:jpe?g|png|webp|avif)$/i.test(expectedPath) || expectedPath.split("/").some(part => part === "." || part === "..")) problems.push(`Photo mapping contains an unsafe image path: ${expectedPath || "empty"}.`);
+            if (row && expectedPath.split("/")[1] && ![row.reference.toLowerCase(), row.supplier_vehicle_id.toLowerCase()].includes(expectedPath.split("/")[1].toLowerCase())) problems.push(`Photo folder does not match ${row.reference}: ${expectedPath}.`);
+            const downloadStatus = String(item.DownloadStatus || item.download_status || "").trim();
+            if (downloadStatus && !/^(downloaded|ready|optimized|optimised)$/i.test(downloadStatus)) problems.push(`Mapped photograph is not locally ready: ${expectedPath}.`);
+            const key = row ? `${getSupplierKey(row)}|${order}` : `unknown|${order}`;
             if (mapKeys.has(key)) problems.push(`Duplicate mapped photo order: ${key}.`);
             mapKeys.add(key);
-            if (!orderSets.has(supplierId)) orderSets.set(supplierId, new Set());
-            orderSets.get(supplierId).add(order);
-            const isCover = String(item.IsCover).toLowerCase() === "true";
-            if (isCover) coverCounts.set(supplierId, (coverCounts.get(supplierId) || 0) + 1);
-            const fileCandidates = normalizedFiles.get(expectedPath) || [];
-            if (fileCandidates.length !== 1) problems.push(`${expectedPath} matched ${fileCandidates.length} selected files; select the original V3 images folder.`);
-            else if (!/^image\/(jpeg|png|webp|avif)$/.test(fileCandidates[0].type)) problems.push(`${expectedPath} has an unsupported image type.`);
-            else photoFiles.set(key, fileCandidates[0]);
-            return { row, supplierId, order, filename: expectedPath.split("/").pop(), isCover, key, expectedPath };
+            if (row) {
+                if (!orderSets.has(row.reference)) orderSets.set(row.reference, new Set());
+                orderSets.get(row.reference).add(order);
+                if (String(item.IsCover ?? item.is_cover ?? item.cover ?? "").toLowerCase() === "true" || item.IsCover === true || item.is_cover === true || item.cover === true) coverCounts.set(row.reference, (coverCounts.get(row.reference) || 0) + 1);
+                const mappedKey = `${row.reference}|${expectedPath}`;
+                if (mappedFilePaths.has(mappedKey)) problems.push(`A photo file is mapped more than once for ${row.reference}: ${expectedPath}.`);
+                mappedFilePaths.add(mappedKey);
+            }
+            const matches = normalizedFiles.get(expectedPath) || [];
+            if (matches.length !== 1) problems.push(`${expectedPath || "Mapped photo"} matched ${matches.length} local files.`);
+            else photoFiles.set(key, matches[0]);
+            return { row, supplierId: row?.supplier_vehicle_id || supplierId, supplierKey: row ? getSupplierKey(row) : "", order, filename: expectedPath.split("/").pop(), isCover: (String(item.IsCover ?? item.is_cover ?? item.cover ?? "").toLowerCase() === "true" || item.IsCover === true || item.is_cover === true || item.cover === true), key, expectedPath };
         });
-        if (photoFiles.size !== 630) problems.push(`Resolved ${photoFiles.size} image files; 630 are required.`);
         for (const row of records) {
-            const supplierId = String(row.supplier_vehicle_id);
-            const orders = Array.from(orderSets.get(supplierId) || []).sort((a, b) => a - b);
-            if (coverCounts.get(supplierId) !== 1) problems.push(`${row.reference} must have exactly one mapped cover photo.`);
-            if (!orders.length || orders.some((order, index) => order !== index + 1)) problems.push(`${row.reference} photo order must be sequential from 1.`);
+            const orders = Array.from(orderSets.get(row.reference) || []).sort((a, b) => a - b);
+            if (coverCounts.get(row.reference) !== 1) problems.push(`${row.reference} must have exactly one cover photo mapping.`);
+            if (!orders.length || orders.some((order, index) => order !== index + 1)) problems.push(`${row.reference} photos must be mapped in sequential order starting at 1.`);
         }
-        if (problems.length) throw new Error(problems.slice(0, 12).join(" ") + (problems.length > 12 ? ` Plus ${problems.length - 12} more validation errors.` : ""));
-        return { records, mapping: normalizedMapping.sort((a, b) => a.row.reference.localeCompare(b.row.reference) || a.order - b.order), photoFiles };
+        if (problems.length) throw new Error(problems.slice(0, 16).join(" ") + (problems.length > 16 ? ` Plus ${problems.length - 16} more validation errors.` : ""));
+        return { config, records, mapping: normalizedMapping.sort((a, b) => a.row.reference.localeCompare(b.row.reference) || a.order - b.order), photoFiles };
+    }
+
+    function getSupplierKey(row) {
+        return `${String(row.supplier_name || "").trim().toLowerCase()}|${String(row.supplier_vehicle_id || "").trim().toLowerCase()}`;
+    }
+
+    function normalizeVehicleName(value) {
+        const text = String(value || "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
+        const aliases = new Map([["nissan altima", "nissan altima teana"], ["nissan teana", "nissan altima teana"], ["hyundai accent", "hyundai reina accent"], ["hyundai reina", "hyundai reina accent"], ["byd tang new energy", "byd tang"]]);
+        return aliases.get(text) || text;
+    }
+
+    function getOfferKey(row) {
+        return [normalizeVehicleName(`${row.make} ${row.model}`), row.year || "unknown", String(row.fuel_type || "").toLowerCase().trim(), String(row.engine || "").toLowerCase().trim(), String(row.transmission || "").toLowerCase().trim(), String(row.drivetrain || "").toLowerCase().trim()].join("|");
+    }
+
+    function hasPotentialCatalogueDuplicate(candidate, existing) {
+        const leftName = normalizeVehicleName(`${candidate.make} ${candidate.model}`);
+        const rightName = normalizeVehicleName(`${existing.make} ${existing.model}`);
+        if (!leftName || leftName !== rightName || !candidate.year || Number(candidate.year) !== Number(existing.year)) return false;
+        const powertrainFields = ["fuel_type", "engine", "transmission", "drivetrain"];
+        const differences = powertrainFields.filter(field => String(candidate[field] || "").trim() && String(existing[field] || "").trim() && String(candidate[field]).trim().toLowerCase() !== String(existing[field]).trim().toLowerCase());
+        return differences.length === 0;
     }
 
     function normalizeSelectedImagePath(value) {
@@ -345,6 +387,18 @@ window.LORDBLESS_AUTOS_ADMIN = (() => {
         return rows.map(values => Object.fromEntries(headers.map((header, index) => [header, values[index] ?? ""])));
     }
 
+    function vehiclePayload(row) {
+        return {
+            reference: row.reference, make: row.make, model: row.model, year: row.year,
+            mileage_km: row.mileage_km, condition: row.condition || null, body_type: row.body_type || null,
+            fuel_type: row.fuel_type || null, transmission: row.transmission || null,
+            drivetrain: row.drivetrain || null, engine: row.engine || null, description: row.description || null,
+            supplier_name: row.supplier_name, supplier_vehicle_id: row.supplier_vehicle_id,
+            supplier_listing_url: row.supplier_listing_url, verification_status: row.verification_status === "verified" ? "verified" : "pending",
+            verification_notes: row.verification_notes || null, status: "draft"
+        };
+    }
+
     async function runProductionPreflight(records, mapping) {
         if (!/^https:\/\/rqlcjaaibmdfdfsemcrc\.supabase\.co\/?$/i.test(String(LORDBLESS_SUPABASE_URL || ""))) throw new Error("The configured Supabase project does not match the approved production project.");
         const { data: authData, error: authError } = await lordblessSupabase.auth.getUser();
@@ -353,51 +407,81 @@ window.LORDBLESS_AUTOS_ADMIN = (() => {
         if (!adminIdentity || adminIdentity.id !== authData.user.id) throw new Error("The Admin identity and authenticated Supabase session do not match. Reload the Admin Portal and sign in again.");
         if (typeof hasPermission !== "function" || !hasPermission(adminIdentity, "autos.manage")) throw new Error("The current Admin identity does not have autos.manage.");
 
-        const [vehicleResult, photoResult, bucketResult] = await Promise.all([
-            lordblessSupabase.from("autos_vehicles").select("id,reference,make,model,year,mileage_km,condition,body_type,fuel_type,transmission,drivetrain,engine,description,supplier_name,supplier_vehicle_id,supplier_listing_url,verification_status,verification_notes,status"),
-            lordblessSupabase.from("autos_vehicle_photos").select("id,vehicle_id,storage_path,sort_order,is_cover"),
-            lordblessSupabase.storage.from(BUCKET).list("", { limit: 1 })
-        ]);
-        if (vehicleResult.error) throw new Error(`Cannot verify AUTOS vehicles or autos.manage: ${vehicleResult.error.message}`);
-        if (photoResult.error) throw new Error(`Cannot verify AUTOS photo associations: ${photoResult.error.message}`);
+        const [rows, bucketResult] = await Promise.all([loadAllVehicleRows(), lordblessSupabase.storage.from(BUCKET).list("", { limit: 1 })]);
         if (bucketResult.error) throw new Error(`The existing private Storage bucket could not be verified: ${bucketResult.error.message}`);
-
-        const bySupplier = new Map(records.map(row => [`${row.supplier_name}|${row.supplier_vehicle_id}`, row]));
         const byReference = new Map(records.map(row => [row.reference, row]));
-        const idsBySupplier = new Map();
-        const seenIds = new Set();
-        const rows = vehicleResult.data || [];
+        const bySupplier = new Map(records.map(row => [getSupplierKey(row), row]));
+        const idsBySupplier = new Map(), refSeen = new Set(), supplierSeen = new Set();
+
         for (const existing of rows) {
-            const key = `${existing.supplier_name}|${existing.supplier_vehicle_id}`;
-            const expected = bySupplier.get(key);
-            if (!expected || expected.supplier_listing_url !== existing.supplier_listing_url || expected.reference !== existing.reference) throw new Error(`Production contains an unexpected or conflicting vehicle record (${existing.reference || existing.supplier_vehicle_id}). Import stopped before writes.`);
-            for (const field of ["make", "model", "year", "mileage_km", "condition", "body_type", "fuel_type", "transmission", "drivetrain", "engine", "description", "verification_notes"]) {
-                const left = existing[field] == null || existing[field] === "" ? null : (field === "year" || field === "mileage_km" ? Number(existing[field]) : String(existing[field]).trim());
-                const right = expected[field] == null || expected[field] === "" ? null : (field === "year" || field === "mileage_km" ? Number(expected[field]) : String(expected[field]).trim());
-                if (left !== right) throw new Error(`Existing ${existing.reference} has a different ${field} value. It was preserved; import stopped before writes.`);
+            if (refSeen.has(existing.reference)) throw new Error(`Production contains a duplicate catalogue reference (${existing.reference}); import stopped before writes.`);
+            refSeen.add(existing.reference);
+            const existingKey = getSupplierKey(existing);
+            if (existing.supplier_vehicle_id && supplierSeen.has(existingKey)) throw new Error(`Production contains a duplicate supplier identity for reference ${existing.reference}; import stopped before writes.`);
+            if (existing.supplier_vehicle_id) supplierSeen.add(existingKey);
+            const expectedAtReference = byReference.get(existing.reference);
+            const expectedAtSupplier = bySupplier.get(existingKey);
+            if (expectedAtReference && (!expectedAtSupplier || getSupplierKey(expectedAtReference) !== existingKey || expectedAtReference.supplier_listing_url !== existing.supplier_listing_url)) throw new Error(`Catalogue reference collision: ${existing.reference} is already assigned to another vehicle. No records were changed.`);
+            if (expectedAtSupplier) {
+                if (expectedAtSupplier.reference !== existing.reference || expectedAtSupplier.supplier_listing_url !== existing.supplier_listing_url) throw new Error(`Supplier identity collision on ${existing.reference}; no records were changed.`);
+                assertExistingVehicleMatches(expectedAtSupplier, existing);
+                idsBySupplier.set(existingKey, existing.id);
             }
-            if (seenIds.has(expected.supplier_vehicle_id)) throw new Error(`Production contains a duplicate supplier identifier: ${expected.supplier_vehicle_id}.`);
-            seenIds.add(expected.supplier_vehicle_id);
-            idsBySupplier.set(String(expected.supplier_vehicle_id), existing.id);
         }
-        for (const existing of rows) {
-            const expected = byReference.get(existing.reference);
-            if (!expected || expected.supplier_vehicle_id !== existing.supplier_vehicle_id) throw new Error(`Reference conflict in production: ${existing.reference}.`);
+        for (let i = 0; i < records.length; i++) {
+            for (let j = i + 1; j < records.length; j++) if (hasPotentialCatalogueDuplicate(records[i], records[j])) throw new Error(`Package duplicate offering: ${records[i].reference} and ${records[j].reference} share make/model/year and powertrain.`);
+            const sameSupplier = rows.find(row => getSupplierKey(row) === getSupplierKey(records[i]));
+            for (const existing of rows) {
+                if (sameSupplier?.id === existing.id) continue;
+                if (hasPotentialCatalogueDuplicate(records[i], existing)) throw new Error(`Possible existing catalogue duplicate: ${records[i].reference} matches existing reference ${existing.reference} by make/model/year and powertrain.`);
+            }
         }
-        const vehicleIds = new Set(rows.map(row => row.id));
-        for (const photo of photoResult.data || []) if (!vehicleIds.has(photo.vehicle_id)) throw new Error(`Production has an AUTOS photo association outside the expected catalogue (${photo.id}). Import stopped before writes.`);
-        const expectedPhotoPaths = new Set();
+
+        const ids = Array.from(idsBySupplier.values());
+        let photoRows = [];
+        for (let offset = 0; offset < ids.length; offset += 100) {
+            const { data, error: photoError } = await lordblessSupabase.from("autos_vehicle_photos").select("id,vehicle_id,storage_path,sort_order,is_cover").in("vehicle_id", ids.slice(offset, offset + 100));
+            if (photoError) throw new Error(`Cannot verify package photo associations: ${photoError.message}`);
+            photoRows.push(...(data || []));
+        }
+        const expected = new Map();
         for (const item of mapping) {
-            const vehicleId = idsBySupplier.get(item.supplierId);
-            if (vehicleId) expectedPhotoPaths.add(`${vehicleId}/${item.filename}`);
+            const id = idsBySupplier.get(item.supplierKey);
+            if (!id) continue;
+            if (!expected.has(id)) expected.set(id, new Map());
+            expected.get(id).set(`${id}/${item.filename}`, item);
         }
-        for (const photo of photoResult.data || []) if (!expectedPhotoPaths.has(photo.storage_path)) throw new Error(`Unexpected production photo association ${photo.storage_path}. Import stopped before writes.`);
-        return { existingVehicles: rows.length, existingPhotos: (photoResult.data || []).length, idsBySupplier };
+        for (const photo of photoRows) {
+            const match = expected.get(photo.vehicle_id)?.get(photo.storage_path);
+            if (!match || photo.sort_order !== match.order - 1 || photo.is_cover !== match.isCover) throw new Error("An existing photo association conflicts with the package map; existing data was preserved.");
+        }
+        return { existingVehicles: idsBySupplier.size, existingPhotos: photoRows.length, idsBySupplier, photoRows };
+    }
+
+    async function loadAllVehicleRows() {
+        const rows = [];
+        const columns = "id,reference,make,model,year,mileage_km,condition,body_type,fuel_type,transmission,drivetrain,engine,description,supplier_name,supplier_vehicle_id,supplier_listing_url,verification_status,verification_notes,status";
+        const pageSize = 1000;
+        for (let from = 0; ; from += pageSize) {
+            const { data, error: queryError } = await lordblessSupabase.from("autos_vehicles").select(columns).order("reference", { ascending: true }).range(from, from + pageSize - 1);
+            if (queryError) throw new Error(`Cannot verify AUTOS vehicles or autos.manage: ${queryError.message}`);
+            rows.push(...(data || []));
+            if (!data || data.length < pageSize) return rows;
+        }
+    }
+
+    function assertExistingVehicleMatches(expected, existing) {
+        for (const field of ["make", "model", "year", "mileage_km", "condition", "body_type", "fuel_type", "transmission", "drivetrain", "engine", "description", "verification_notes"]) {
+            const left = existing[field] == null || existing[field] === "" ? null : (["year", "mileage_km"].includes(field) ? Number(existing[field]) : String(existing[field]).trim());
+            const right = expected[field] == null || expected[field] === "" ? null : (["year", "mileage_km"].includes(field) ? Number(expected[field]) : String(expected[field]).trim());
+            if (left !== right) throw new Error(`Existing ${existing.reference} differs in ${field}; it was preserved and the import stopped.`);
+        }
     }
 
     async function executeBulkImport() {
         if (busy || !bulkPackage.preflight || !bulkPackage.records || !bulkPackage.mapping) return;
-        if (!window.confirm("Import the validated V3 catalogue into the approved production project? Vehicle drafts and photo associations will be written using this authenticated Admin account.")) return;
+        const count = bulkPackage.records.length, photoCount = bulkPackage.mapping.length;
+        if (!window.confirm(`Import ${count} vehicle drafts and ${photoCount} mapped photographs into the authenticated AUTOS catalogue? Existing rows will be preserved and matching partial imports will resume.`)) return;
         setBusy(true);
         root.querySelector(".autos-admin")?.setAttribute("aria-busy", "true");
         bulkErrors = [];
@@ -405,85 +489,85 @@ window.LORDBLESS_AUTOS_ADMIN = (() => {
         if (runButton) runButton.disabled = true;
         setImportProgress(0);
         try {
-            bulkStatus = "Rechecking production access and existing records before writes...";
+            bulkStatus = "Rechecking permissions, catalogue references, duplicate offerings, and package rows...";
             setBulkStatus(bulkStatus);
             const preflight = await runProductionPreflight(bulkPackage.records, bulkPackage.mapping);
             const idsBySupplier = new Map(preflight.idsBySupplier);
-            const newRecords = bulkPackage.records.filter(row => !idsBySupplier.has(String(row.supplier_vehicle_id)));
-            let vehiclesDone = idsBySupplier.size;
-            const vehicleProgress = newRecords.length ? 20 / newRecords.length : 20;
+            const newRecords = bulkPackage.records.filter(row => !idsBySupplier.has(getSupplierKey(row)));
             for (let offset = 0; offset < newRecords.length; offset += 5) {
-                const batch = newRecords.slice(offset, offset + 5).map(row => vehiclePayload(row));
-                bulkStatus = `Inserting vehicle drafts ${offset + 1}-${offset + batch.length} of ${newRecords.length}...`;
+                const batch = newRecords.slice(offset, offset + 5).map(vehiclePayload);
+                bulkStatus = `Inserting vehicle drafts ${Math.min(offset + batch.length, newRecords.length)}/${newRecords.length}...`;
                 setBulkStatus(bulkStatus);
-                const { data, error: insertError } = await lordblessSupabase.from("autos_vehicles").insert(batch).select("id,reference,supplier_vehicle_id");
-                if (insertError) throw new Error(`Vehicle batch failed: ${insertError.message}. Completed inserts are retained; revalidate and rerun to resume.`);
-                for (const saved of data || []) idsBySupplier.set(String(saved.supplier_vehicle_id), saved.id);
-                vehiclesDone += batch.length;
-                setImportProgress(Math.min(20, 20 * vehiclesDone / 50));
+                const { data, error: insertError } = await lordblessSupabase.from("autos_vehicles").insert(batch).select("id,reference,supplier_name,supplier_vehicle_id");
+                if (insertError) throw new Error(`Vehicle batch was stopped safely: ${insertError.message}. Revalidate and rerun to resume completed rows.`);
+                for (const saved of data || []) idsBySupplier.set(getSupplierKey(saved), saved.id);
+                if (idsBySupplier.size < bulkPackage.records.length && offset + batch.length === newRecords.length) throw new Error("Not all vehicle UUIDs were confirmed. Photograph upload was stopped.");
+                setImportProgress(15 * (preflight.existingVehicles + offset + batch.length) / count);
                 await yieldToBrowser();
             }
-            if (idsBySupplier.size !== 50) throw new Error(`Only ${idsBySupplier.size} vehicle UUIDs were confirmed; photograph upload was stopped.`);
+            if (idsBySupplier.size !== count) throw new Error(`Only ${idsBySupplier.size} of ${count} package vehicle UUIDs were confirmed; photo upload stopped.`);
 
-            const { data: currentPhotos, error: photoReadError } = await lordblessSupabase.from("autos_vehicle_photos").select("vehicle_id,storage_path,sort_order,is_cover");
-            if (photoReadError) throw new Error(`Vehicle drafts were retained, but existing photo associations could not be read: ${photoReadError.message}`);
-            const existingPhotoMap = new Map((currentPhotos || []).map(photo => [`${photo.vehicle_id}/${photo.storage_path.split("/").pop()}`, photo]));
-            let photosDone = existingPhotoMap.size;
-            let uploaded = 0, associated = 0;
-            setImportProgress(20 + 80 * photosDone / 630);
-            bulkStatus = "Checking each target Storage folder for existing files before upload...";
-            setBulkStatus(bulkStatus);
+            const targetIds = Array.from(idsBySupplier.values());
+            let currentPhotos = [];
+            for (let offset = 0; offset < targetIds.length; offset += 100) {
+                const { data, error: photoReadError } = await lordblessSupabase.from("autos_vehicle_photos").select("vehicle_id,storage_path,sort_order,is_cover").in("vehicle_id", targetIds.slice(offset, offset + 100));
+                if (photoReadError) throw new Error(`Vehicle drafts were retained but existing mapped photos could not be read: ${photoReadError.message}`);
+                currentPhotos.push(...(data || []));
+            }
+            const photoMap = new Map(currentPhotos.map(photo => [`${photo.vehicle_id}/${photo.storage_path.split("/").pop()}`, photo]));
             const storedPaths = await inventoryStoragePaths(idsBySupplier, bulkPackage.mapping);
+            let done = currentPhotos.length, uploaded = 0, associated = 0;
             for (const item of bulkPackage.mapping) {
-                const vehicleId = idsBySupplier.get(item.supplierId);
+                const vehicleId = idsBySupplier.get(item.supplierKey);
+                if (!vehicleId) throw new Error(`No imported vehicle exists for photo mapping ${item.expectedPath}.`);
                 const path = `${vehicleId}/${item.filename}`;
-                const existing = existingPhotoMap.get(path);
+                const existing = photoMap.get(path);
+                if (existing && (existing.sort_order !== item.order - 1 || existing.is_cover !== item.isCover)) throw new Error(`Existing photo association conflicts with ${item.expectedPath}; it was preserved.`);
                 if (existing) {
-                    if (existing.sort_order !== item.order - 1 || existing.is_cover !== item.isCover) throw new Error(`Existing photo association conflicts with the V3 mapping: ${path}.`);
                     if (!storedPaths.has(path)) {
-                        const missingFile = bulkPackage.photoFiles.get(item.key);
-                        const { error: repairError } = await lordblessSupabase.storage.from(BUCKET).upload(path, missingFile, { contentType: missingFile.type, upsert: false });
-                        if (repairError) throw new Error(`Existing photo association has no Storage object and could not be restored (${path}): ${repairError.message}.`);
+                        const file = bulkPackage.photoFiles.get(item.key);
+                        const { error: repairError } = await lordblessSupabase.storage.from(BUCKET).upload(path, file, { contentType: file.type, upsert: false });
+                        if (repairError) throw new Error(`Existing mapped file ${path} is missing and could not be restored: ${repairError.message}`);
                         uploaded++;
+                        storedPaths.add(path);
                     }
-                    storedPaths.add(path);
                     continue;
                 }
                 const file = bulkPackage.photoFiles.get(item.key);
                 if (!file) throw new Error(`Selected image disappeared from the import session: ${item.expectedPath}.`);
                 if (storedPaths.has(path)) {
                     const { data: storedFile, error: downloadError } = await lordblessSupabase.storage.from(BUCKET).download(path);
-                    if (downloadError || !storedFile || !(await filesHaveSameHash(file, storedFile))) throw new Error(`An existing unassociated Storage object conflicts with ${path}; it was preserved and not overwritten.`);
+                    if (downloadError || !storedFile || !(await filesHaveSameHash(file, storedFile))) throw new Error(`An existing unassociated Storage object conflicts with ${path}; it was preserved.`);
                 } else {
                     const { error: uploadError } = await lordblessSupabase.storage.from(BUCKET).upload(path, file, { contentType: file.type, upsert: false });
-                    if (uploadError) throw new Error(`Photo upload failed for ${item.expectedPath}: ${uploadError.message}. Completed uploads and associations are retained; validate and rerun to resume.`);
+                    if (uploadError) throw new Error(`Photo upload failed for ${item.expectedPath}: ${uploadError.message}. Revalidate and rerun to resume.`);
                     uploaded++;
+                    storedPaths.add(path);
                 }
                 const { error: associationError } = await lordblessSupabase.from("autos_vehicle_photos").insert({ vehicle_id: vehicleId, storage_path: path, sort_order: item.order - 1, is_cover: item.isCover });
-                if (associationError) throw new Error(`Photo uploaded but association failed for ${item.expectedPath}: ${associationError.message}. Rerun to resume this mapped photo.`);
+                if (associationError) throw new Error(`Photo association failed for ${item.expectedPath}: ${associationError.message}. Rerun validation to resume.`);
+                photoMap.set(path, { vehicle_id: vehicleId, storage_path: path, sort_order: item.order - 1, is_cover: item.isCover });
                 associated++;
-                storedPaths.add(path);
-                existingPhotoMap.set(path, { vehicle_id: vehicleId, storage_path: path, sort_order: item.order - 1, is_cover: item.isCover });
-                photosDone++;
-                if (photosDone % 5 === 0 || photosDone === 630) {
-                    bulkStatus = `Photographs: ${photosDone}/630 associated (${uploaded} uploaded, ${associated} newly associated).`;
+                done++;
+                if (done % 10 === 0 || done === photoCount) {
+                    bulkStatus = `Mapped photographs: ${done}/${photoCount} (${uploaded} uploaded, ${associated} newly associated).`;
                     setBulkStatus(bulkStatus);
-                    setImportProgress(20 + 80 * photosDone / 630);
+                    setImportProgress(15 + 85 * done / photoCount);
                     await yieldToBrowser();
                 }
             }
-            const finalResult = await verifyCompletedImport(idsBySupplier, bulkPackage.mapping, storedPaths);
-            bulkStatus = `Import complete: ${finalResult.vehicles} vehicle drafts, ${finalResult.covers} covers, ${finalResult.gallery} gallery photographs (${finalResult.photos} total). All remain draft / pending verification; review and publish through the existing vehicle editor.`;
+            const finalResult = await verifyCompletedImport(idsBySupplier, bulkPackage.records, bulkPackage.mapping, storedPaths);
+            bulkStatus = `Import complete: ${finalResult.vehicles} package records and ${finalResult.photos} mapped photographs verified. New vehicle rows remain draft and pending verification.`;
             setBulkStatus(bulkStatus);
             setImportProgress(100);
-            notice = "V3 vehicle drafts and mapped photographs imported successfully.";
+            notice = `Catalogue batch ${bulkPackage.config.batch_id} imported as drafts. Verify each vehicle before publication.`;
             setBusy(false);
             await loadData();
             renderWorkspace();
         } catch (cause) {
             const message = cause?.message || String(cause);
             bulkErrors = [message];
-            bulkStatus = "Import stopped safely. Successful batches and associations are retained; rerun validation to resume.";
+            bulkStatus = "Import stopped safely. Completed records and mapped files were retained; validate and rerun to resume.";
             setBulkStatus(bulkStatus);
             const list = root.querySelector("[data-autos-import-errors]");
             if (list) list.innerHTML = `<li>${escapeHTML(message)}</li>`;
@@ -494,57 +578,50 @@ window.LORDBLESS_AUTOS_ADMIN = (() => {
         }
     }
 
-    function vehiclePayload(row) {
-        return {
-            reference: row.reference, make: row.make, model: row.model, year: row.year,
-            mileage_km: row.mileage_km, condition: row.condition || null, body_type: row.body_type || null,
-            fuel_type: row.fuel_type || null, transmission: row.transmission || null,
-            drivetrain: row.drivetrain || null, engine: row.engine || null, description: row.description || null,
-            supplier_name: row.supplier_name, supplier_vehicle_id: row.supplier_vehicle_id,
-            supplier_listing_url: row.supplier_listing_url, verification_status: "pending",
-            verification_notes: row.verification_notes || null, status: "draft"
-        };
-    }
-
-    async function verifyCompletedImport(idsBySupplier, mapping, storedPaths) {
-        const [vehicleResult, photoResult] = await Promise.all([
-            lordblessSupabase.from("autos_vehicles").select("id,reference,supplier_vehicle_id,status,verification_status"),
-            lordblessSupabase.from("autos_vehicle_photos").select("vehicle_id,storage_path,sort_order,is_cover")
-        ]);
-        if (vehicleResult.error) throw new Error(`Final vehicle validation failed: ${vehicleResult.error.message}`);
-        if (photoResult.error) throw new Error(`Final photo validation failed: ${photoResult.error.message}`);
-        const vehicleIds = new Set((vehicleResult.data || []).map(row => row.id));
-        if (vehicleIds.size !== 50 || vehicleIds.size !== idsBySupplier.size) throw new Error(`Final check found ${vehicleIds.size} vehicles instead of 50.`);
-        if ((vehicleResult.data || []).some(row => row.status !== "draft" || row.verification_status !== "pending")) throw new Error("Final check found a vehicle that is not draft/pending; no publication was performed.");
-        const photos = photoResult.data || [];
-        if (photos.length !== 630) throw new Error(`Final check found ${photos.length} photo associations instead of 630.`);
-        const covers = photos.filter(photo => photo.is_cover).length;
-        if (covers !== 50 || photos.length - covers !== 580) throw new Error(`Final photo totals are ${covers} covers and ${photos.length - covers} gallery photographs.`);
-        const photosByPath = new Map(photos.map(photo => [photo.storage_path, photo]));
-        for (const item of mapping) {
-            const path = `${idsBySupplier.get(item.supplierId)}/${item.filename}`;
-            const photo = photosByPath.get(path);
-            if (!photo || photo.vehicle_id !== idsBySupplier.get(item.supplierId) || photo.sort_order !== item.order - 1 || photo.is_cover !== item.isCover || !storedPaths.has(path)) throw new Error(`Final mapping verification failed for ${item.expectedPath}.`);
+    async function verifyCompletedImport(idsBySupplier, records, mapping, storedPaths) {
+        const ids = Array.from(idsBySupplier.values()), expectedById = new Map(Array.from(idsBySupplier.entries()).map(([key, id]) => [id, records.find(row => getSupplierKey(row) === key)]));
+        let vehicleRows = [], photoRows = [];
+        for (let offset = 0; offset < ids.length; offset += 100) {
+            const subset = ids.slice(offset, offset + 100);
+            const [vehiclesResult, photosResult] = await Promise.all([
+                lordblessSupabase.from("autos_vehicles").select("id,reference,make,model,year,mileage_km,condition,body_type,fuel_type,transmission,drivetrain,engine,description,supplier_name,supplier_vehicle_id,supplier_listing_url,verification_status,status").in("id", subset),
+                lordblessSupabase.from("autos_vehicle_photos").select("vehicle_id,storage_path,sort_order,is_cover").in("vehicle_id", subset)
+            ]);
+            if (vehiclesResult.error) throw new Error(`Final vehicle validation failed: ${vehiclesResult.error.message}`);
+            if (photosResult.error) throw new Error(`Final photo validation failed: ${photosResult.error.message}`);
+            vehicleRows.push(...(vehiclesResult.data || []));
+            photoRows.push(...(photosResult.data || []));
         }
-        return { vehicles: vehicleIds.size, photos: photos.length, covers, gallery: photos.length - covers };
+        if (vehicleRows.length !== records.length) throw new Error(`Final check found ${vehicleRows.length} of ${records.length} package records.`);
+        for (const row of vehicleRows) {
+            const expected = expectedById.get(row.id);
+            if (!expected || row.reference !== expected.reference || getSupplierKey(row) !== getSupplierKey(expected) || row.status === "unavailable") throw new Error(`Final check failed for ${row.reference || "a package row"}.`);
+            assertExistingVehicleMatches(expected, row);
+        }
+        const expectedPaths = new Map();
+        for (const item of mapping) expectedPaths.set(`${idsBySupplier.get(item.supplierKey)}/${item.filename}`, item);
+        if (photoRows.length !== mapping.length) throw new Error(`Final check found ${photoRows.length} photo associations for ${mapping.length} mappings.`);
+        for (const photo of photoRows) {
+            const item = expectedPaths.get(photo.storage_path);
+            if (!item || photo.vehicle_id !== idsBySupplier.get(item.supplierKey) || photo.sort_order !== item.order - 1 || photo.is_cover !== item.isCover || !storedPaths.has(photo.storage_path)) throw new Error(`Final photo association validation failed for ${photo.storage_path}.`);
+        }
+        return { vehicles: vehicleRows.length, photos: photoRows.length };
     }
 
     async function inventoryStoragePaths(idsBySupplier, mapping) {
-        const expected = new Set(mapping.map(item => `${idsBySupplier.get(item.supplierId)}/${item.filename}`));
-        const folders = Array.from(new Set(mapping.map(item => idsBySupplier.get(item.supplierId))));
+        const expected = new Set(mapping.map(item => `${idsBySupplier.get(item.supplierKey)}/${item.filename}`));
+        const folders = Array.from(new Set(mapping.map(item => idsBySupplier.get(item.supplierKey))));
         const found = new Set();
         for (let offset = 0; offset < folders.length; offset += 5) {
-            const batch = await Promise.all(folders.slice(offset, offset + 5).map(async folder => {
+            const results = await Promise.all(folders.slice(offset, offset + 5).map(async folder => {
                 const { data, error: listError } = await lordblessSupabase.storage.from(BUCKET).list(folder, { limit: 1000 });
                 if (listError) throw new Error(`Could not inspect Storage folder ${folder}: ${listError.message}`);
                 return (data || []).map(item => `${folder}/${item.name}`);
             }));
-            for (const paths of batch) for (const path of paths) {
-                if (!expected.has(path)) throw new Error(`An existing Storage object is outside the V3 photo map (${path}); it was preserved and the import stopped.`);
+            for (const paths of results) for (const path of paths) {
+                if (!expected.has(path)) throw new Error("An existing target Storage folder contains an object outside this package map; it was preserved.");
                 found.add(path);
             }
-            bulkStatus = `Storage folders checked: ${Math.min(offset + 5, folders.length)}/${folders.length}.`;
-            setBulkStatus(bulkStatus);
         }
         return found;
     }
