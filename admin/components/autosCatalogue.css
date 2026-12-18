@@ -64,6 +64,19 @@
 .autos-admin-toolbar [data-autos-import-toggle] { color: #006b54; border: 1px solid #006b54; background: #fffdfa; }
 .autos-admin-toolbar [data-autos-new] { color: #fff; border: 1px solid #f46a25; background: #f46a25; }
 .autos-admin-records, .autos-admin-editor { padding: 15px; border-radius: 10px; }
+.autos-admin-catalogue-filters { display: grid; gap: 8px; margin: 0 0 12px; }
+.autos-admin-catalogue-filters label { display: grid; gap: 4px; color: #475467; font-size: .75rem; font-weight: 700; }
+.autos-admin-catalogue-filters input, .autos-admin-catalogue-filters select { width: 100%; min-width: 0; min-height: 36px; padding: 7px 9px; color: #17202a; border: 1px solid rgba(7,26,51,.2); border-radius: 5px; background: #fff; font: inherit; font-size: .82rem; }
+.autos-admin-selection-toolbar { display: grid; gap: 8px; margin: 10px 0; color: #667085; font-size: .76rem; }
+.autos-admin-select-page, .autos-admin-select-record { display: flex; align-items: center; gap: 7px; color: #475467; font-size: .76rem; font-weight: 600; }
+.autos-admin-select-page input, .autos-admin-select-record input { width: 16px; height: 16px; margin: 0; accent-color: #006b54; }
+.autos-admin-record-list { display: grid; gap: 8px; }
+.autos-admin-record { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: stretch; margin: 0; }
+.autos-admin-record > button { min-width: 0; }
+.autos-admin-select-record { justify-content: center; padding: 0 0 0 9px; }
+.autos-admin-pagination { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; color: #667085; font-size: .76rem; }
+.autos-admin-pagination button { min-height: 32px; padding: 5px 8px; color: #102744; border: 1px solid rgba(7,26,51,.2); border-radius: 5px; background: #fff; cursor: pointer; }
+.autos-admin-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
 @media (max-width: 700px) {
     .autos-admin .section-header { align-items: flex-start; flex-direction: column; }
     .autos-admin-toolbar { width: 100%; }

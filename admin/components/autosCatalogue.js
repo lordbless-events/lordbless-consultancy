@@ -17,6 +17,13 @@ window.LORDBLESS_AUTOS_ADMIN = (() => {
     let bulkPackage = { vehiclesFile: null, mappingFile: null, imageFiles: [], records: null, mapping: null, photoFiles: null, preflight: null, config: null };
     let bulkStatus = "Select a vehicle package, photo mapping, and matching image files, then validate before import.";
     let bulkErrors = [];
+    let catalogueSearch = "";
+    let catalogueFilters = { status: "all", verification: "all", availability: "all" };
+    let cataloguePage = 1;
+    let selectedVehicleIds = new Set();
+    let coverVehicleIds = new Set();
+    let coverStatusError = "";
+    const CATALOGUE_PAGE_SIZE = 15;
 
     async function render(container) {
         root = container;
@@ -41,6 +48,21 @@ window.LORDBLESS_AUTOS_ADMIN = (() => {
             return;
         }
         vehicles = data || [];
+        coverVehicleIds = new Set();
+        coverStatusError = "";
+        const vehicleIds = vehicles.map(vehicle => vehicle.id).filter(Boolean);
+        for (let offset = 0; offset < vehicleIds.length; offset += 100) {
+            const { data: coverRows, error: coverError } = await lordblessSupabase
+                .from("autos_vehicle_photos")
+                .select("vehicle_id,is_cover")
+                .in("vehicle_id", vehicleIds.slice(offset, offset + 100));
+            if (coverError) {
+                coverStatusError = coverError.message || "Cover photo status could not be loaded.";
+                coverVehicleIds.clear();
+                break;
+            }
+            for (const photo of coverRows || []) if (photo.is_cover) coverVehicleIds.add(photo.vehicle_id);
+        }
         if (activeVehicle) {
             activeVehicle = vehicles.find(vehicle => vehicle.id === activeVehicle.id) || null;
             await loadPhotos();
@@ -77,7 +99,16 @@ window.LORDBLESS_AUTOS_ADMIN = (() => {
             ${notice ? `<p class="autos-admin-alert" role="status">${escape(notice)}</p>` : ""}
             ${canManage ? renderBulkImporter(escape) : ""}
             <div class="autos-admin-layout">
-                <aside class="autos-admin-records"><h3>Vehicle records (${vehicles.length})</h3>${vehicles.length ? vehicles.map(vehicle => `<article class="autos-admin-record ${vehicle.id === activeVehicle?.id ? "is-selected" : ""}"><button type="button" data-autos-edit="${escape(vehicle.id)}"><strong>${escape(vehicle.reference)}</strong><span>${escape([vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(" ") || "Details pending")}</span><small>${escape(vehicle.status)} · ${escape(vehicle.verification_status)}</small></button></article>`).join("") : `<p>No catalogue records are stored yet. Create assigned LBC-CAR references as drafts; do not reuse or invent an assigned reference.</p>`}</aside>
+                <aside class="autos-admin-records">
+                    <h3>Vehicle records (${vehicles.length})</h3>
+                    <div class="autos-admin-catalogue-filters">
+                        <label>Search<input type="search" data-autos-search value="${escape(catalogueSearch)}" placeholder="Reference, make, model, year"></label>
+                        <label>Publication<select data-autos-filter="status">${catalogueFilterOptions("status", escape)}</select></label>
+                        <label>Verification<select data-autos-filter="verification">${catalogueFilterOptions("verification", escape)}</select></label>
+                        <label>Availability<select data-autos-filter="availability">${catalogueFilterOptions("availability", escape)}</select></label>
+                    </div>
+                    <div data-autos-record-results>${renderRecordResults(escape, canManage)}</div>
+                </aside>
                 <div class="autos-admin-editor">
                     <form id="autos-admin-vehicle-form">
                         <div class="autos-admin-form-heading"><h3>${activeVehicle ? `Edit ${escape(activeVehicle.reference)}` : "Create a vehicle draft"}</h3><p>Confirm supplier details before setting verification to verified or publishing.</p>${activeVehicle?.verified_at ? `<p class="autos-admin-verification-meta">Last verified: ${escape(new Date(activeVehicle.verified_at).toLocaleString())}</p>` : ""}</div>
@@ -113,6 +144,140 @@ window.LORDBLESS_AUTOS_ADMIN = (() => {
         bindWorkspaceEvents();
     }
 
+    function catalogueFilterOptions(key, escape) {
+        const options = key === "status"
+            ? [["all", "All publication statuses"], ["draft", "Draft"], ["published", "Published"], ["unavailable", "Unavailable"]]
+            : key === "verification"
+                ? [["all", "All verification statuses"], ["verified", "Verified"], ["pending", "Pending"], ["conflict", "Conflict"]]
+                : [["all", "All availability statuses"], ["available_ghana", "Available in Ghana"], ["available_sourcing", "Available for sourcing"], ["reserved", "Reserved"], ["sold", "Sold"]];
+        return options.map(([value, label]) => `<option value="${escape(value)}" ${catalogueFilters[key] === value ? "selected" : ""}>${escape(label)}</option>`).join("");
+    }
+
+    function getFilteredCatalogueVehicles() {
+        const query = catalogueSearch.trim().toLowerCase();
+        return vehicles.filter(vehicle => {
+            const searchable = [vehicle.reference, vehicle.make, vehicle.model, vehicle.year].filter(value => value != null).join(" ").toLowerCase();
+            return (!query || searchable.includes(query))
+                && (catalogueFilters.status === "all" || vehicle.status === catalogueFilters.status)
+                && (catalogueFilters.verification === "all" || vehicle.verification_status === catalogueFilters.verification)
+                && (catalogueFilters.availability === "all" || vehicle.availability_status === catalogueFilters.availability);
+        });
+    }
+
+    function getPublicationExclusions(vehicle) {
+        const reasons = [];
+        if (vehicle.status !== "draft") reasons.push(`status is ${vehicle.status || "unset"}`);
+        if (vehicle.verification_status !== "verified") reasons.push(`verification is ${vehicle.verification_status || "unset"}`);
+        if (!vehicle.verified_at) reasons.push("verified metadata is missing");
+        if (!Number.isInteger(Number(vehicle.year)) || Number(vehicle.year) < 2016) reasons.push("model year is missing or below 2016");
+        if (!String(vehicle.make || "").trim()) reasons.push("make is missing");
+        if (!String(vehicle.model || "").trim()) reasons.push("model is missing");
+        if (coverStatusError) reasons.push("cover photo status could not be verified");
+        else if (!coverVehicleIds.has(vehicle.id)) reasons.push("cover photo is missing");
+        return reasons;
+    }
+
+    function renderRecordResults(escape, canManage) {
+        const filtered = getFilteredCatalogueVehicles();
+        const pageCount = Math.max(1, Math.ceil(filtered.length / CATALOGUE_PAGE_SIZE));
+        cataloguePage = Math.min(Math.max(1, cataloguePage), pageCount);
+        const start = (cataloguePage - 1) * CATALOGUE_PAGE_SIZE;
+        const pageRows = filtered.slice(start, start + CATALOGUE_PAGE_SIZE);
+        const pageAllSelected = pageRows.length > 0 && pageRows.every(vehicle => selectedVehicleIds.has(vehicle.id));
+        const selected = vehicles.filter(vehicle => selectedVehicleIds.has(vehicle.id));
+        const eligibleCount = selected.filter(vehicle => getPublicationExclusions(vehicle).length === 0).length;
+        const checkbox = vehicle => canManage ? `<label class="autos-admin-select-record" aria-label="Select ${escape(vehicle.reference)}"><input type="checkbox" data-autos-select="${escape(vehicle.id)}" ${selectedVehicleIds.has(vehicle.id) ? "checked" : ""} ${busy ? "disabled" : ""}><span class="autos-admin-visually-hidden">Select ${escape(vehicle.reference)}</span></label>` : "";
+        return `<div class="autos-admin-selection-toolbar">
+                ${canManage ? `<label class="autos-admin-select-page"><input type="checkbox" data-autos-select-page ${pageAllSelected ? "checked" : ""} ${!pageRows.length || busy ? "disabled" : ""}> Select this page</label>` : ""}
+                <span>${filtered.length ? `Showing ${start + 1}–${Math.min(start + CATALOGUE_PAGE_SIZE, filtered.length)} of ${filtered.length}` : "No matching vehicles"} · ${selected.length} selected</span>
+                ${canManage ? `<button type="button" class="secondary-button" data-autos-bulk-publish ${!selected.length || busy ? "disabled" : ""}>Review &amp; publish selected (${eligibleCount} eligible)</button>` : ""}
+            </div>
+            <div class="autos-admin-record-list">${pageRows.length ? pageRows.map(vehicle => `<article class="autos-admin-record ${vehicle.id === activeVehicle?.id ? "is-selected" : ""}">${checkbox(vehicle)}<button type="button" data-autos-edit="${escape(vehicle.id)}"><strong>${escape(vehicle.reference)}</strong><span>${escape([vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(" ") || "Details pending")}</span><small>${escape(vehicle.status)} · ${escape(vehicle.verification_status)}</small></button></article>`).join("") : `<p>No catalogue records match these filters.</p>`}</div>
+            <nav class="autos-admin-pagination" aria-label="Catalogue record pages"><button type="button" data-autos-page="prev" ${cataloguePage <= 1 ? "disabled" : ""}>Previous</button><span>Page ${cataloguePage} of ${pageCount}</span><button type="button" data-autos-page="next" ${cataloguePage >= pageCount ? "disabled" : ""}>Next</button></nav>`;
+    }
+
+    function refreshRecordResults() {
+        const container = root?.querySelector("[data-autos-record-results]");
+        if (!container) return;
+        const canManage = typeof hasPermission === "function" && hasPermission(typeof getCurrentUser === "function" ? getCurrentUser() : null, "autos.manage");
+        container.innerHTML = renderRecordResults(escapeHTML, canManage);
+        bindRecordResultEvents();
+    }
+
+    function bindRecordResultEvents() {
+        root.querySelectorAll("[data-autos-select]").forEach(input => input.addEventListener("change", () => {
+            if (input.checked) selectedVehicleIds.add(input.dataset.autosSelect);
+            else selectedVehicleIds.delete(input.dataset.autosSelect);
+            refreshRecordResults();
+        }));
+        root.querySelector("[data-autos-select-page]")?.addEventListener("change", event => {
+            const rows = getFilteredCatalogueVehicles();
+            const start = (cataloguePage - 1) * CATALOGUE_PAGE_SIZE;
+            rows.slice(start, start + CATALOGUE_PAGE_SIZE).forEach(vehicle => event.currentTarget.checked ? selectedVehicleIds.add(vehicle.id) : selectedVehicleIds.delete(vehicle.id));
+            refreshRecordResults();
+        });
+        root.querySelectorAll("[data-autos-page]").forEach(button => button.addEventListener("click", () => {
+            cataloguePage += button.dataset.autosPage === "next" ? 1 : -1;
+            refreshRecordResults();
+        }));
+        root.querySelector("[data-autos-bulk-publish]")?.addEventListener("click", publishSelectedVehicles);
+    }
+
+    async function publishSelectedVehicles() {
+        if (busy) return;
+        const identity = typeof getCurrentUser === "function" ? getCurrentUser() : null;
+        if (typeof hasPermission !== "function" || !hasPermission(identity, "autos.manage")) {
+            error = "The current Admin identity does not have autos.manage.";
+            renderWorkspace();
+            return;
+        }
+        const selected = vehicles.filter(vehicle => selectedVehicleIds.has(vehicle.id));
+        const eligible = selected.filter(vehicle => getPublicationExclusions(vehicle).length === 0);
+        const excluded = selected.filter(vehicle => getPublicationExclusions(vehicle).length > 0);
+        if (!selected.length || !eligible.length) {
+            error = selected.length ? "No selected vehicles meet the publication requirements." : "Select one or more vehicle records first.";
+            renderWorkspace();
+            return;
+        }
+        const exclusionSummary = excluded.length ? `\n\nExcluded (${excluded.length}):\n${excluded.map(vehicle => `${vehicle.reference}: ${getPublicationExclusions(vehicle).join(", ")}`).join("\n")}` : "\n\nExcluded: none.";
+        const confirmation = `Selected vehicles: ${selected.length}\nEligible for publication: ${eligible.length}${exclusionSummary}\n\nPublish the eligible drafts now?`;
+        if (!window.confirm(confirmation)) return;
+        busy = true;
+        root.querySelector(".autos-admin")?.setAttribute("aria-busy", "true");
+        const published = [], failed = [];
+        try {
+            const { data: authData, error: authError } = await lordblessSupabase.auth.getUser();
+            if (authError || !authData?.user || authData.user.id !== identity?.id) throw new Error("Admin identity and authenticated Supabase session do not match. No vehicle was published.");
+            if (!hasPermission(identity, "autos.manage")) throw new Error("The current Admin identity no longer has autos.manage. No vehicle was published.");
+            for (const vehicle of eligible) {
+                const { data, error: updateError } = await lordblessSupabase.from("autos_vehicles")
+                    .update({ status: "published" })
+                    .eq("id", vehicle.id)
+                    .eq("status", "draft")
+                    .eq("verification_status", "verified")
+                    .select("id,reference,status")
+                    .maybeSingle();
+                if (updateError || !data) failed.push(`${vehicle.reference}: ${updateError?.message || "record changed or is no longer eligible"}`);
+                else published.push(data.reference || vehicle.reference);
+            }
+            selectedVehicleIds.clear();
+            const publicationError = failed.length ? `Some records could not be published: ${failed.join("; ")}` : "";
+            notice = `Published ${published.length} of ${eligible.length} eligible vehicles.${excluded.length ? ` ${excluded.length} selected record(s) were excluded and remain unchanged.` : ""}`;
+            await loadData();
+            error = publicationError;
+            renderWorkspace();
+        } catch (cause) {
+            const publicationError = cause?.message || String(cause);
+            notice = published.length ? `Published ${published.length} vehicle(s) before the operation stopped.` : "";
+            await loadData();
+            error = publicationError;
+            renderWorkspace();
+        } finally {
+            busy = false;
+            root.querySelector(".autos-admin")?.removeAttribute("aria-busy");
+        }
+    }
+
     function renderBulkImporter(escape) {
         const count = bulkPackage.imageFiles.length;
         return `<section class="autos-admin-bulk" data-autos-import-panel hidden aria-labelledby="autos-import-title">
@@ -142,6 +307,17 @@ window.LORDBLESS_AUTOS_ADMIN = (() => {
     }
 
     function bindWorkspaceEvents() {
+        root.querySelector("[data-autos-search]")?.addEventListener("input", event => {
+            catalogueSearch = event.currentTarget.value;
+            cataloguePage = 1;
+            refreshRecordResults();
+        });
+        root.querySelectorAll("[data-autos-filter]").forEach(select => select.addEventListener("change", event => {
+            catalogueFilters[event.currentTarget.dataset.autosFilter] = event.currentTarget.value;
+            cataloguePage = 1;
+            refreshRecordResults();
+        }));
+        bindRecordResultEvents();
         root.querySelector("[data-autos-import-toggle]")?.addEventListener("click", () => {
             const panel = root.querySelector("[data-autos-import-panel]");
             if (panel) panel.hidden = !panel.hidden;
