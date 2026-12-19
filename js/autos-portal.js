@@ -42,16 +42,22 @@
         if (!clientId) throw new Error("The authenticated client record could not be resolved.");
         const tables = ["autos_customer_quotes","autos_customer_agreements","autos_logistics_statements","autos_payment_requests","autos_customer_updates"];
         const selectColumns = {
-            autos_customer_quotes:"id,client_id,enquiry_id,quote_reference,version,currency,vehicle_purchase_price,lordbless_service_fee,status,created_at,sent_at,accepted_at",
+            autos_customer_quotes:"id,client_id,enquiry_id,quote_reference,version,currency,vehicle_purchase_price,lordbless_service_fee,status,created_at,sent_at,accepted_at,quote_type,vehicle_details,valid_until",
             autos_customer_agreements:"id,client_id,enquiry_id,document_id,agreement_reference,version,status,created_at,sent_at,accepted_at",
             autos_logistics_statements:"id,client_id,enquiry_id,statement_reference,currency,line_items,total_amount,status,created_at,issued_at",
-            autos_payment_requests:"id,client_id,enquiry_id,quote_id,logistics_statement_id,reference,payment_type,currency,amount,description,payment_instructions,status,client_payment_reference,client_payment_date,submitted_at,verified_at,created_at",
+            autos_payment_requests:"id,client_id,enquiry_id,quote_id,logistics_statement_id,reference,payment_type,currency,amount,description,payment_instructions,status,client_payment_reference,client_payment_date,submitted_at,verified_at,created_at,finance_request_id,finance_reference,client_payment_rejection",
             autos_customer_updates:"id,client_id,enquiry_id,title,message,published,created_at,published_at"
         };
-        const results = await Promise.all(tables.map(table => supabase.from(table).select(selectColumns[table]).eq("client_id", clientId).order("created_at", { ascending:false })));
+        const results = await Promise.all([
+            ...tables.map(table => supabase.from(table).select(selectColumns[table]).eq("client_id", clientId).order("created_at", { ascending:false })),
+            supabase.rpc("list_my_client_service_payments")
+        ]);
         const failed = results.find(result => result.error);
         if (failed) throw failed.error;
         [state.quotes,state.agreements,state.logistics,state.payments,state.updates] = results.map(result => result.data || []);
+        const centralPayments = results[tables.length].data?.payments || [];
+        const autosFinanceRequestIds = new Set(state.payments.map(payment => payment.finance_request_id).filter(Boolean));
+        state.paymentSubmissions = centralPayments.filter(payment => autosFinanceRequestIds.has(payment.request_id));
         const paymentIds = state.payments.map(payment => payment.id);
         if (paymentIds.length) {
             const receipts = await supabase.from("autos_customer_receipts").select("id,payment_request_id,receipt_number,amount_paid,currency,issued_at").in("payment_request_id", paymentIds).order("issued_at", { ascending:false });
@@ -125,11 +131,15 @@
     }
 
     function renderPayments() {
-        const quotes = state.quotes.map(item => `<div class="autos-record"><strong>Quotation ${esc(item.quote_reference)} · v${item.version}</strong><p>${esc(item.currency)} ${Number(item.vehicle_purchase_price).toFixed(2)} vehicle + ${esc(item.currency)} ${Number(item.lordbless_service_fee).toFixed(2)} LORDBLESS fee</p><span class="autos-tag">${esc(human(item.status))}</span>${item.accepted_at ? `<p>Accepted ${date(item.accepted_at)}</p>` : ""}${item.status === "sent" ? `<button class="autos-button" type="button" data-accept-quote="${esc(item.id)}">Accept quotation</button>` : ""}</div>`).join("");
+        const quotes = state.quotes.map(item => { const shipping=item.quote_type==="shipping_only"; const vehicle=shipping ? "Customer-owned vehicle · purchase excluded" : `${item.vehicle_details?.make||"Vehicle"} ${item.vehicle_details?.model||""} ${item.vehicle_details?.year||""}`; return `<div class="autos-record"><strong>LORDBLESS AUTOS · Quotation ${esc(item.quote_reference)} · v${item.version}</strong><p>${esc(vehicle)}</p><p>Vehicle purchase: ${esc(item.currency)} ${Number(item.vehicle_purchase_price).toFixed(2)}<br>AUTOS service fee: ${esc(item.currency)} ${Number(item.lordbless_service_fee).toFixed(2)}<br><strong>Total payable: ${esc(item.currency)} ${(Number(item.vehicle_purchase_price)+Number(item.lordbless_service_fee)).toFixed(2)}</strong></p><p>Issued ${date(item.sent_at)} · valid until ${date(item.valid_until)}</p><span class="autos-tag">${esc(human(item.status))}</span>${item.accepted_at ? `<p>Accepted ${date(item.accepted_at)}</p>` : ""}${item.status === "sent" ? `<button class="autos-button" type="button" data-accept-quote="${esc(item.id)}">Accept quotation</button>` : ""}</div>`; }).join("");
         const agreements = state.agreements.map(item => `<div class="autos-record"><strong>Agreement ${esc(item.agreement_reference)} · v${item.version}</strong><p>Reference: ${esc(item.agreement_reference)} · Version ${item.version}</p><span class="autos-tag">${esc(human(item.status))}</span>${item.accepted_at ? `<p>Accepted ${date(item.accepted_at)}</p>` : ""}<button class="autos-button secondary" type="button" data-document="${esc(item.document_id)}">View agreement</button>${item.status === "sent" ? `<button class="autos-button" type="button" data-accept-agreement="${esc(item.id)}">Accept agreement</button>` : ""}</div>`).join("");
         const payments = state.payments.map(item => {
-            const receipt = state.receipts.find(row => row.payment_request_id === item.id);
-            return `<div class="autos-record"><strong>${esc(item.reference)} · ${esc(human(item.payment_type))}</strong><p>${esc(item.currency)} ${Number(item.amount).toFixed(2)} · ${esc(item.description)}</p>${item.payment_instructions ? `<p>${esc(item.payment_instructions)}</p>` : ""}<span class="autos-tag">${esc(human(item.status))}</span>${item.status === "requested" ? `<form class="autos-form" data-payment-submit="${esc(item.id)}"><label>Payment reference<input name="reference" required maxlength="160"></label><label>Payment date<input name="date" type="date"></label><button class="autos-button">Submit for verification</button></form>` : ""}${receipt ? `<p><strong>Official receipt ${esc(receipt.receipt_number)}</strong> · Issued ${date(receipt.issued_at)} · ${esc(receipt.currency)} ${Number(receipt.amount_paid).toFixed(2)} <button type="button" class="autos-button secondary" data-print-receipt="${esc(receipt.id)}">Print / Save receipt</button></p>` : ""}</div>`;
+            const receipts = state.receipts.filter(row => row.payment_request_id === item.id);
+            const paid=receipts.reduce((total,row)=>total+Number(row.amount_paid||0),0); const balance=Math.max(0,Number(item.amount)-paid);
+            const maySubmit=["requested","partially_paid","rejected"].includes(item.status) && balance>0;
+            const submissionHistory=(state.paymentSubmissions||[]).filter(payment=>payment.request_id===item.finance_request_id);
+            const submissionMarkup=submissionHistory.map(payment=>`<p>Payment ${esc(human(payment.status))}: ${esc(item.currency)} ${Number(payment.status==="verified"?payment.amount_received:payment.amount_submitted).toFixed(2)} · ${esc(payment.payment_method||"")} · ${esc(payment.transaction_reference||"")} · ${date(payment.payment_date)}${payment.rejection_reason?` · Finance feedback: ${esc(payment.rejection_reason)}`:""}</p>`).join("");
+            return `<div class="autos-record"><strong>${esc(item.reference)} · ${esc(human(item.payment_type))}</strong><p>${esc(item.currency)} ${Number(item.amount).toFixed(2)} requested · ${esc(item.description)}</p>${item.payment_instructions ? `<p>${esc(item.payment_instructions)}</p>` : ""}<p>Paid: ${esc(item.currency)} ${paid.toFixed(2)} · outstanding: ${esc(item.currency)} ${balance.toFixed(2)}</p><span class="autos-tag">${esc(human(item.status))}</span>${item.client_payment_rejection ? `<p role="status">Finance feedback: ${esc(item.client_payment_rejection)}</p>` : ""}<p>Finance request ${esc(item.finance_reference||"pending link")}; Finance verifies funds and issues official receipts.</p>${submissionMarkup}${maySubmit ? `<form class="autos-form" data-payment-submit="${esc(item.id)}"><label>Amount paid<input name="amount" type="number" min="0.01" max="${balance.toFixed(2)}" step="0.01" required></label><label>Payment method<select name="method" required><option>Bank Transfer</option><option>Mobile Money</option><option>Card</option><option>Cash</option><option>Other</option></select></label><label>Payment reference<input name="reference" required maxlength="200"></label><label>Payment date<input name="date" type="date" required></label><button class="autos-button">Submit payment for Finance review</button></form>` : ""}${receipts.map(receipt=>`<p><strong>Official receipt ${esc(receipt.receipt_number)}</strong> · Issued ${date(receipt.issued_at)} · ${esc(receipt.currency)} ${Number(receipt.amount_paid).toFixed(2)} <button type="button" class="autos-button secondary" data-print-receipt="${esc(receipt.id)}">Print / Save receipt</button></p>`).join("")}</div>`;
         }).join("");
         const logistics = state.logistics.map(item => `<div class="autos-record"><strong>Logistics statement ${esc(item.statement_reference)}</strong><p>${(item.line_items || []).map(line => `${esc(line.label)}: ${esc(item.currency)} ${Number(line.amount).toFixed(2)}`).join(" · ")}</p><span class="autos-tag">${esc(item.status)}</span><strong> Total ${esc(item.currency)} ${Number(item.total_amount).toFixed(2)}</strong></div>`).join("");
         return `<article class="autos-card"><h2>My Payments</h2><h3>Quotations</h3>${quotes || '<p>No quotations have been issued.</p>'}<h3>Customer agreements</h3>${agreements || '<p>No agreements are awaiting review.</p>'}<h3>Invoices &amp; payment requests, verification and receipts</h3>${payments || '<p>No AUTOS payment requests.</p>'}<h3>Separate logistics statements</h3>${logistics || '<p>No logistics statements have been issued.</p>'}</article>`;
@@ -156,14 +166,29 @@
             const item = state.documents.find(row => row.id === documentButton.dataset.document);
             const path = item?.storage_path;
             if (!path) { window.alert("The secure document path is not available."); return; }
-            const previewWindow = window.open("about:blank", "_blank");
+            const agreement = state.agreements.some(row => row.document_id === documentButton.dataset.document);
+            const previewWindow = agreement ? null : window.open("about:blank", "_blank");
             documentButton.disabled = true;
             const { data,error } = await supabase.storage.from("lordbless-client-documents").createSignedUrl(path, 60);
             documentButton.disabled = false;
             if (error) { previewWindow?.close(); window.alert(error.message); return; }
-            if (previewWindow) previewWindow.location = data.signedUrl;
+            if (agreement) viewAgreementInPortal(data.signedUrl);
+            else if (previewWindow) previewWindow.location = data.signedUrl;
             else window.location.assign(data.signedUrl);
         }
+    }
+
+    function viewAgreementInPortal(url) {
+        const dialog=document.createElement("dialog");
+        dialog.setAttribute("aria-label","AUTOS customer agreement");
+        dialog.style.cssText="width:min(920px,94vw);height:min(90dvh,900px);padding:12px;border:1px solid #006B54;border-radius:14px;background:#FCF7EF;color:#262A28";
+        const header=document.createElement("div"); header.style.cssText="display:flex;justify-content:space-between;align-items:center;padding:4px 8px 10px";
+        const title=document.createElement("strong"); title.textContent="LORDBLESS AUTOS · Customer Agreement";
+        const close=document.createElement("button"); close.type="button"; close.className="autos-button secondary"; close.textContent="Close";
+        const frame=document.createElement("iframe"); frame.title="Accepted service agreement"; frame.style.cssText="width:100%;height:calc(100% - 48px);border:0;background:#fff";
+        close.addEventListener("click",()=>dialog.close()); dialog.addEventListener("close",()=>{frame.src="about:blank";dialog.remove();});
+        header.append(title,close); dialog.append(header,frame); document.body.append(dialog); dialog.showModal();
+        frame.src=`${url}#toolbar=0&navpanes=0&view=FitH`;
     }
 
     function printReceipt(receiptId) {
@@ -188,7 +213,7 @@
             if (uploadForm) await uploadDocument(uploadForm);
             else {
                 const values = new FormData(paymentForm);
-                const { error } = await supabase.rpc("submit_autos_payment_reference", { p_payment_id:paymentForm.dataset.paymentSubmit, p_reference:String(values.get("reference")).trim(), p_payment_date:values.get("date") || null });
+                const { error } = await supabase.rpc("submit_autos_payment_installment", { p_payment_id:paymentForm.dataset.paymentSubmit,p_submission_key:crypto.randomUUID(),p_amount:Number(values.get("amount")),p_payment_method:values.get("method"),p_reference:String(values.get("reference")).trim(),p_payment_date:values.get("date") || null });
                 if (error) throw error;
                 await load(); render(); state.active="payments"; render();
             }
