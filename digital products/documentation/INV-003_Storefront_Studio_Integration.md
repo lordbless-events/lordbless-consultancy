@@ -1,5 +1,7 @@
 # Assignment INV-003: Storefront and Studio Integration
 
+> **INV-007 superseding notice:** This is the original implementation record, not current product setup instructions. The five packages already exist in production. The storefront groups them into one collection, uses the currently deployed V1.2.3 Studio, and uses watermarked previews from `images/digital-products/naming-ceremony/templates-preview/`. Do not create another product or upload six gallery images. Upload one approved shared collection cover through the existing Admin editor; the editor makes private registered copies for the remaining package records when an authorised administrator publishes them. Unpaid exports remain locked. Retired clean source files and older Studio versions are absent from the current site tree, but their historical Git commits remain accessible unless repository history is separately rewritten.
+
 ## Local implementation
 
 - The public catalogue remains the existing Supabase-backed Digital Products storefront (`get-digital-storefront` / `list_published_digital_storefront()`), and product records remain managed through Admin > Digital Products.

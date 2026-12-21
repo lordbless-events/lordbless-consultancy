@@ -1,13 +1,13 @@
-LORDBLESS DIGITAL INVITATIONS - Naming Ceremony promotional assets
+LORDBLESS DIGITAL INVITATIONS - Naming Ceremony collection
 
-Six original approved promotional mockups, converted to web-optimised WebP at original dimensions. No visual redesign. These are sample card + mobile promotional mockups, not downloadable personalised cards or printable assets.
+Current public implementation (INV-007)
+- The storefront presents one Premium Naming Ceremony Invitations collection, backed by the five existing commercial package records.
+- The shared public Studio is digital products/studio/Invitation_Studio_V1.2.3.html.
+- The Studio keeps the six approved designs in this order: NC-004 Little Princess, NC-003 Teddy Wonderland, NC-002 Little Prince, NC-001 Royal Heritage, NC-005 Botanical Elegance, NC-006 Fairy Garden.
+- Public collection cards and the product gallery use the reduced-use, watermarked preview files under images/digital-products/naming-ceremony/templates-preview/.
+- Studio artwork is embedded as watermarked preview artwork. Unpaid high-resolution export and production invitation generation remain locked.
+- The original master artwork is retained in the separately controlled local backup, not in the current publicly served file tree.
 
-Display order:
-1. NC-004 | Little Princess | NC-004-little-princess.webp
-2. NC-003 | Teddy Wonderland | NC-003-teddy-wonderland.webp
-3. NC-002 | Little Prince | NC-002-little-prince.webp
-4. NC-001 | Royal Heritage | NC-001-royal-heritage.webp
-5. NC-005 | Botanical Elegance | NC-005-botanical-elegance.webp
-6. NC-006 | Fairy Garden | NC-006-fairy-garden.webp
+The former clean promotional artwork files at the root of this folder, the earlier Studio V1.2/V1.2.1/V1.2.2 HTML files, and the unwatermarked print-proof PDF have been removed from the current website tree. Their old Git commits were not rewritten; people with access to repository history may still retrieve historical copies. No clean public export or paid delivery backend is provided by this preview integration.
 
-Use NC-004 Little Princess as the main product cover. Use the other five in the existing product image gallery, in the order above. Retain the original aspect ratio. Do not modify the studio or print assets. Keep the product preview-only until commercial fulfilment is operational.
+Admin publication uses the existing Digital Products editor. Upload the approved shared collection cover once to a Naming Ceremony package. When an authorised administrator publishes another Naming Ceremony package, the editor makes a unique private Storage copy and registers it through the existing asset table and permission checks. No six-image product gallery upload is required.

@@ -1,5 +1,7 @@
 # INV-001 - Invitation Studio V1.2 validation
 
+> **Security and version note (INV-007):** The validation statements below describe historical V1.2-era work. Those V1.2, V1.2.1, and V1.2.2 HTML files and the unwatermarked PDF proof pack have been removed from the current website tree. V1.2.3 remains the supported public Studio, and its embedded art is watermarked for preview; unpaid exports remain locked. Old Git commits were not rewritten and may still expose the previous source/artwork to repository-history readers. The original masters are retained in a separately controlled local backup for future authorised fulfilment.
+
 ## Repository placement and preserved baseline
 
 The existing `digital products/studio`, `digital products/templates`, `digital products/assets` and `digital products/documentation` locations are the appropriate home for this work. The supplied V1.2 standalone Studio and handover materials are now stored under `studio` and `documentation`. All six invitation artworks and the print engine remain embedded in the standalone HTML; no separate asset extraction was needed.
