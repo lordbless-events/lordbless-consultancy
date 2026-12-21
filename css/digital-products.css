@@ -226,3 +226,34 @@
 
 /* Naming ceremony preview-only product details. */
 .product-availability{margin:4px 0 10px;color:#526357;font-size:13px;line-height:1.45}.naming-package-options{margin:18px 0;padding:14px;border:1px solid var(--dp-border);border-radius:10px;background:#fffdfa}.naming-package-options h3{margin:0 0 10px;font-size:16px}.naming-package-options-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.naming-package-options-grid [role=radio]{display:grid;gap:4px;min-width:0;padding:10px;border:1px solid var(--dp-border);border-radius:8px;background:#fff;text-align:left;color:#183d31;cursor:pointer}.naming-package-options-grid [aria-checked=true]{border-color:var(--dp-emerald);box-shadow:0 0 0 1px var(--dp-emerald)}.naming-package-options-grid strong{font-size:14px}.naming-package-options-grid span{font-weight:750;color:#c94c0c}.naming-package-options-grid small{font-size:12px;color:#526357}.naming-package-options .product-availability{margin:10px 0 0}@media(max-width:480px){.naming-package-options{padding:11px}.naming-package-options-grid{gap:6px}.naming-package-options-grid [role=radio]{padding:8px}.naming-package-options-grid strong{font-size:13px}}.naming-invitation-options{margin:18px 0;padding:14px;border:1px solid var(--dp-border);border-radius:10px;background:#fffdfa}.naming-invitation-options h3{margin:0 0 10px;font-size:16px}.naming-design-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.naming-design-options button{min-width:0;padding:9px 10px;border:1px solid var(--dp-border);border-radius:7px;background:#fff;color:var(--dp-emerald);font:inherit;font-weight:650;text-align:left;cursor:pointer}.naming-design-options button:hover,.naming-design-options button:focus-visible{border-color:var(--dp-emerald)}.naming-invitation-options .product-availability{margin:12px 0 0}@media(max-width:480px){.naming-invitation-options{padding:11px}.naming-design-options{gap:6px}.naming-design-options button{padding:8px;font-size:13px}}
+
+/* INV-009: commercial invitation entry points and occasion navigation. */
+.invitation-offerings,.occasion-section{max-width:1280px;margin:0 auto;padding:30px clamp(16px,3vw,40px)}
+.invitation-offerings-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;align-items:stretch}
+.invitation-offer{display:flex;flex-direction:column;min-width:0;padding:20px;border:1px solid #e2ded5;border-radius:16px;background:#fffdfa;box-shadow:0 10px 24px #143d2b0d}
+.invitation-offer-featured{border:2px solid var(--dp-emerald);background:linear-gradient(155deg,#eff8f2,#fffdfa 58%);box-shadow:0 12px 28px #006b5417}
+.invitation-offer-kind{align-self:flex-start;padding:5px 9px;border-radius:999px;background:#e8f4ed;color:#075b48;font:700 10px/1.2 Montserrat,sans-serif;letter-spacing:.09em}
+.invitation-offer-featured .invitation-offer-kind{background:var(--dp-emerald);color:white}
+.invitation-offer h3{margin:14px 0 8px;color:#18392e;font:700 clamp(17px,1.5vw,21px)/1.25 Montserrat,sans-serif}
+.invitation-offer>p:not(.invitation-offer-note){margin:0 0 15px;color:#4f5c55;font-size:14px;line-height:1.55}
+.invitation-offer-price{margin:auto 0 14px;color:#006b54;font:700 20px/1.25 Montserrat,sans-serif}
+.invitation-offer-note{margin:0 0 15px;padding:10px 11px;border-radius:9px;background:#fff;color:#42534a;font-size:12px;line-height:1.55}
+.invitation-offer-note b{color:#184b3b}
+.invitation-offer-action{display:flex;align-items:center;justify-content:center;min-height:44px;width:100%;padding:10px 12px;text-align:center;line-height:1.35}
+.invitation-offer-disclaimer{margin:14px 0 0;color:#58635d;font-size:12px;line-height:1.5}
+.occasion-section{padding-top:16px;padding-bottom:38px}
+.occasion-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.occasion-card{position:relative;display:flex;align-items:center;gap:14px;min-width:0;min-height:112px;padding:12px;border:1px solid #e2ded5;border-radius:14px;background:#fffdfa;color:inherit;text-align:left;text-decoration:none;box-shadow:0 7px 18px #143d2b0c}
+button.occasion-card{width:100%;font:inherit;cursor:pointer}
+.occasion-card:hover,.occasion-card:focus-visible{border-color:#87b9a2;outline-color:var(--dp-orange)}
+.occasion-card>img,.occasion-art,.occasion-mark{display:grid;flex:0 0 72px;width:72px;height:88px;place-items:center;overflow:hidden;border-radius:9px;background:#eff5ef;color:#006b54;font:700 20px Montserrat,sans-serif}
+.occasion-card>img{object-fit:contain;padding:4px;background:#fcf7ef}
+.occasion-art img{width:100%;height:100%;object-fit:contain;padding:4px;background:#fcf7ef}
+.occasion-copy{display:grid;gap:6px;min-width:0;padding-right:25px}
+.occasion-copy strong{color:#193a2f;font:700 15px/1.3 Montserrat,sans-serif}
+.occasion-copy small{color:#59665f;font-size:12px;line-height:1.4}
+.occasion-arrow{position:absolute;right:13px;top:50%;color:#e85b1b;font-size:22px;transform:translateY(-50%)}
+.occasion-coming{background:#f8f6f1}
+.occasion-mark{background:#f4eee3;color:#7a6845;font-size:17px}
+@media(max-width:1000px){.invitation-offerings-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.occasion-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.invitation-offerings,.occasion-section{padding:22px 14px}.invitation-offerings-grid,.occasion-grid{grid-template-columns:minmax(0,1fr);gap:10px}.invitation-offer{padding:17px}.invitation-offer h3{margin-top:10px}.occasion-card{min-height:94px}.occasion-card>img,.occasion-art,.occasion-mark{flex-basis:64px;width:64px;height:72px}.invitation-offer-price{font-size:19px}}
