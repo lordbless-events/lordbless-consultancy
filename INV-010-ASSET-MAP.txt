@@ -1,0 +1,33 @@
+LORDBLESS DIGITAL INVITATIONS - INV-010 promotional artwork pack
+16 WebP marketing mockups, all 1448 x 1086 pixels (4:3).
+Extract the images folder into the website project root. Retain all existing files.
+
+offerings: Collection B (recommended)
+INV-MKT-001-printable-B.webp: Printable Invitations
+INV-MKT-002-interactive-B.webp: Interactive Digital Invitations
+INV-MKT-003-bundle-B.webp: Complete Invitation Bundle
+INV-MKT-004-bespoke-B.webp: Bespoke Invitation Designs
+
+occasions:
+INV-OCC-001-naming-dedication.webp: Naming & Dedication
+INV-OCC-002-traditional-engagement.webp: Traditional Engagement
+INV-OCC-003-white-weddings.webp: White Weddings
+INV-OCC-004-wedding-receptions.webp: Wedding Receptions
+INV-OCC-005-corporate-events.webp: Corporate Events
+INV-OCC-006-birthdays-celebrations.webp: Birthdays & Celebrations
+
+naming-mockups: display in this exact order
+NC-004-little-princess-mockup.webp: Little Princess (NC-004)
+NC-003-teddy-wonderland-mockup.webp: Teddy Wonderland (NC-003)
+NC-002-little-prince-mockup.webp: Little Prince (NC-002)
+NC-001-royal-heritage-mockup.webp: Royal Heritage (NC-001)
+NC-005-botanical-elegance-mockup.webp: Botanical Elegance (NC-005)
+NC-006-fairy-garden-mockup.webp: Fairy Garden (NC-006)
+
+All six naming mockups are reference-based generated illustrations of the
+actual approved Studio designs, with fictional sample family and event details.
+Motifs, proportions, lettering and phone UI may differ slightly from the real
+renderer. These are marketing-only assets, not print masters or replacements
+for Studio backgrounds. Do not expose clean masters or bypass preview protections.
+Do not require new uploads, database products, permissions or checkout changes.
+Undeveloped occasion collections remain Coming soon.
